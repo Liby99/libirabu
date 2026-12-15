@@ -19,6 +19,7 @@ each release.
 ## [Unreleased]
 
 ### Added
+- Compare saved events, notes and external date coverage on two devices with a local code for each group. Open Compare devices in Account on Mac or Calendars and sync on iPhone and iPad.
 - Search for a city or time zone when editing an event or deadline on iPhone or iPad. Preview its time on your calendar, or change the display zone in Calendars and sync.
 - In Manage calendar accounts, choose whether existing Apple Calendar and iCalendar subscriptions should send display copies to private iCloud. This setting is off until enabled for the active calendar.
 - Connect Google Calendar or Microsoft Outlook from Calendar accounts. Choose calendars to display and create, edit or delete supported events with write access.
@@ -48,6 +49,7 @@ each release.
 - Today’s column stays visible on phone launch even in the middle of a month.
 
 ### Improved
+- Returning to the app on iPhone or iPad no longer scans every calendar or writes a diagnostic report to Files.
 - On iPad, open the dashboard alongside your calendar when there is room. Rotation and window resizing preserve your date, time and zoom level.
 - Swiping and pinching on busy calendars reuse month layouts and time zone labels, reducing repeated work during motion.
 - The mobile app supports higher refresh rates on ProMotion iPhones and reports its actual version and build in Settings.

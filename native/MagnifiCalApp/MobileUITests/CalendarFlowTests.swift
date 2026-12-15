@@ -248,6 +248,33 @@
             tap("entry-done")
         }
 
+        func testCompareDevicesAfterSaveAndUndo() throws {
+            func compare(_ name: String) throws -> String {
+                tap("calendar-more")
+                tap("Calendars and sync")
+                tap("compare-calendars")
+                let code = app.descendants(matching: .any)["calendar-comparison-code"].firstMatch
+                XCTAssertTrue(code.waitForExistence(timeout: 6))
+                let value = try XCTUnwrap(code.value as? String)
+                XCTAssertEqual(value.filter(\.isHexDigit).count, 12)
+                XCTAssertFalse(app.staticTexts["Ferry transfer"].exists)
+                capture(name)
+                app.navigationBars["Compare devices"].buttons.firstMatch.tap()
+                tap("Done")
+                return value
+            }
+
+            let initial = try compare("Comparison before save")
+            tap("new-event")
+            title("Ferry transfer")
+            tap("entry-save")
+            let saved = try compare("Comparison after save")
+            XCTAssertNotEqual(saved, initial)
+            tap("calendar-more")
+            tap("Undo")
+            XCTAssertEqual(try compare("Comparison after undo"), initial)
+        }
+
         func testDashboardNote() {
             tap("dashboard")
             tap("NOTE")

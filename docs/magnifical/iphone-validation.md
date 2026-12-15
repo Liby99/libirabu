@@ -15,10 +15,12 @@ The simulator-only target launches an empty demo calendar. It cannot send invita
 
 | Simulator | Runtime | Checks |
 | --- | --- | --- |
-| iPhone SE, third generation, 375 × 667 | 26.5 | All five original flows passed together. A sixth test passed separately, including a landscape draft with the keyboard up, saving in portrait and reopening the detail in the other landscape orientation. |
-| iPhone 17 Pro, 402 × 874 | 26.5 | All six tests passed in one run, including editable drafts across both landscape orientations, both invitation export pickers, notes and disabled accounts. |
+| iPhone SE, third generation, 375 × 667 | 26.5 | Seven tests passed together at 2603344, including both landscape orientations, invitation export, time zone selection, preview, save and reopen. |
+| iPhone 17 Pro, 402 × 874 | 26.5 | All six tests passed in one run, including editable drafts across both landscape orientations, both invitation export pickers, notes and disabled accounts. Time zone selection, visible preview and event reopening passed separately. |
 
 For the rotation check, the four toolbar actions must remain on screen, hittable and at least 44 points in each dimension. The newly presented editor already focuses its title. Tapping it a second time as the keyboard appears can activate a QuickType suggestion, so the test types straight into the focused field and checks the exact title across the rotation.
+
+The city picker test sets the calendar to New York and enters a 9 a.m. meeting in Tokyo. The simulator showed 7 p.m. on the previous date in December. An initial search left the navigation bar hidden. The next run restored navigation but the title keyboard covered the converted time. The final test requires the keyboard to be gone and the conversion visible on screen, then checks the Tokyo source time after saving and reopening.
 
 The invitation check opens each Files sheet and dismisses it without saving. Independently, six synthetic message files were decoded with Python’s email parser and icalendar library. Both timed and all-day requests, updates and cancellations retained their Unicode subject, guest list, times, sequence and matching MIME and calendar bodies.
 
