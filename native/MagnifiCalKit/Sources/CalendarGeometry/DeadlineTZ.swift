@@ -20,6 +20,13 @@ public enum DeadlineTZ {
         return tz
     }
 
+    /// The calendar grid always uses Gregorian months and the selected display zone.
+    public static func calendar(_ zone: String) -> Calendar {
+        var value = Calendar(identifier: .gregorian)
+        value.timeZone = TimeZone(identifier: iana(zone)) ?? .current
+        return value
+    }
+
     /// Short abbreviation shown in the "(ABBR HH:MM)" part; "AOE" keeps its own label.
     public static func shortLabel(_ tz: String, at date: Date) -> String {
         if tz == "AOE" {

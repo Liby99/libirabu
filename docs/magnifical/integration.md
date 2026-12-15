@@ -33,6 +33,12 @@ Before distribution, confirm the schema in CloudKit Development, then follow the
 - [Google synchronization](https://developers.google.com/workspace/calendar/api/guides/sync) uses all pages before committing a sync token. An invalid token calls for a full reload with the old display retained until success. Use [conditional updates](https://developers.google.com/workspace/calendar/api/guides/version-resources) to avoid stomping a newer edit.
 - [Microsoft Graph calendar views](https://learn.microsoft.com/en-us/graph/delta-query-events) track changes by date range. Follow each trusted continuation URL, retain the delta link after the final page and extend coverage as the user navigates. Request [stable IDs](https://learn.microsoft.com/en-us/graph/outlook-immutable-id). Preserve exceptions, offsets and exclusive ends.
 
+## Date coverage on receiving devices
+
+Each external display copy can carry a list of non-overlapping date ranges and when each was fetched. Earlier single-range files still load. The account view shows any internal gaps and the oldest retained refresh time. Only the latest complete response covering a date can remove events on that date. A late, wider copy may fill missing dates, while a deliberate source removal takes precedence over the whole copy. Separate imports of the same occurrence retain one opaque ID.
+
+The private CloudKit record fields stay the same. Older builds lack the range metadata and can describe only a single interval. Refresh the entire intended range on an updated, connected device if a legacy copy was assembled from discontinuous data.
+
 ## Custom invitations
 
 Compose an editable subject and message with recipients and a preview. Support an independent sending account so delivery does not require either calendar provider. The sending identity must match the organizer or an authorized delegate. Confirm before sending. Avoid duplicate invitations when an external provider is already notifying attendees.

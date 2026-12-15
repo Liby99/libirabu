@@ -1,4 +1,5 @@
 #if targetEnvironment(simulator)
+    import UIKit
     import XCTest
 
     /// Always launch with a disposable synthetic store. Never use a signed-in calendar.
@@ -8,6 +9,7 @@
 
         override func setUp() async throws {
             continueAfterFailure = false
+            XCUIDevice.shared.orientation = .portrait
             app.launchEnvironment["CC_DEMO"] = "bench-idle"
             app.launchEnvironment["CC_BENCH_PAYLOAD"] = "empty"
             app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -16,7 +18,7 @@
         }
 
         private func capture(_ name: String) {
-            let shot = XCTAttachment(screenshot: app.screenshot())
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             shot.name = name
             shot.lifetime = .keepAlways
             add(shot)
@@ -122,6 +124,53 @@
             tap("Cancel")
             tap("Discard")
             XCTAssertTrue(app.buttons["entry-edit"].waitForExistence(timeout: 5))
+        }
+
+        func testPhoneRotationPreservesDraftAndControls() throws {
+            try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "Requires an iPhone destination")
+            defer { XCUIDevice.shared.orientation = .portrait }
+            let portrait = app.frame
+            XCTAssertGreaterThan(portrait.height, portrait.width)
+            let landscape = CGRect(
+                origin: portrait.origin,
+                size: CGSize(width: portrait.height, height: portrait.width)
+            )
+            func checkToolbar() {
+                for id in ["today", "dashboard", "calendar-more", "new-event"] {
+                    let button = app.buttons[id].firstMatch
+                    XCTAssertTrue(button.waitForExistence(timeout: 4))
+                    XCTAssertTrue(button.isHittable)
+                    XCTAssertTrue(app.frame.contains(button.frame))
+                    XCTAssertGreaterThanOrEqual(button.frame.width, 44)
+                    XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+                }
+            }
+            checkToolbar()
+            capture("Portrait controls")
+            XCUIDevice.shared.orientation = .landscapeLeft
+            XCTAssertTrue(app.wait(for: \.frame, toEqual: landscape, timeout: 6))
+            checkToolbar()
+            capture("Landscape controls")
+            tap("new-event")
+            // A new draft already focuses its title. In compact landscape a second tap
+            // during the keyboard animation can hit a QuickType suggestion instead.
+            let field = app.descendants(matching: .any)["entry-title"].firstMatch
+            XCTAssertTrue(field.waitForExistence(timeout: 5))
+            field.typeText("Harbor walk")
+            XCTAssertEqual(field.value as? String, "Harbor walk")
+            capture("Landscape draft")
+            XCUIDevice.shared.orientation = .portrait
+            XCTAssertTrue(app.wait(for: \.frame, toEqual: portrait, timeout: 6))
+            XCTAssertEqual(field.value as? String, "Harbor walk")
+            tap("entry-save")
+            find("Harbor")
+            XCTAssertTrue(app.buttons["entry-edit"].waitForExistence(timeout: 5))
+            XCUIDevice.shared.orientation = .landscapeRight
+            XCTAssertTrue(app.wait(for: \.frame, toEqual: landscape, timeout: 6))
+            XCTAssertTrue(app.staticTexts["Harbor walk"].firstMatch.waitForExistence(timeout: 5))
+            capture("Landscape detail")
+            tap("entry-done")
+            checkToolbar()
         }
 
         func testDashboardNote() {
