@@ -22,6 +22,8 @@ import Observation
     public let cloudEnabled: Bool
     var account: CalendarAccount
     var externalSnapshots: [ExternalCalendarSnapshot] = []
+    var removedExternalCalendars: [String: Date] = [:]
+    @ObservationIgnored var resumingExternalCalendars = Set<String>()
 
     private var ticker: Timer?
 
