@@ -8,7 +8,14 @@ protocol ProviderTransport: Sendable {
 final class SecureProviderTransport: NSObject, ProviderTransport, URLSessionTaskDelegate {
     static let shared = SecureProviderTransport()
 
-    private let session = URLSession(configuration: .ephemeral)
+    private let session: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        configuration.urlCredentialStorage = nil
+        configuration.urlCache = nil
+        return URLSession(configuration: configuration)
+    }()
 
     func send(_ request: URLRequest) async throws -> (Data, Int) {
         do {
@@ -84,7 +91,17 @@ struct ProviderClient: Sendable {
             }
             return result
         case 401: throw ProviderFailure.reconnect
-        case 403: throw ProviderFailure.noAccess
+        case 403:
+            // Google also reports quota exhaustion as 403. Never surface the
+            // raw error body, which can contain account or event details.
+            if let root = try? JSONSerialization.jsonObject(with: data) as? Object,
+               let error = root["error"] as? Object, let errors = error["errors"] as? [Object],
+               errors.contains(where: { ["rateLimitExceeded", "userRateLimitExceeded", "quotaExceeded"]
+                       .contains($0["reason"] as? String ?? "")
+               }) {
+                throw ProviderFailure.busy
+            }
+            throw ProviderFailure.noAccess
         case 404, 410: throw ProviderFailure.gone
         case 409, 412: throw ProviderFailure.conflict
         case 429: throw ProviderFailure.busy

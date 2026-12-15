@@ -15,6 +15,7 @@ public struct ProviderCalendarsView: View {
     @State private var create: ProviderEventEdit?
     @State private var addProvider: CalendarProvider?
     @State private var prompt: Prompt?
+    @State private var confirmationContext: UUID?
     @State private var editorError: String?
 
     public init(engine: CalendarEngine) {
@@ -51,6 +52,13 @@ public struct ProviderCalendarsView: View {
         }
         .tint(Theme.accent)
         .task { await session.refresh() }
+        .onChange(of: session.contextID) { old, _ in
+            guard old != nil else { return }
+            prompt = nil
+            create = nil
+            addProvider = nil
+            editorError = nil
+        }
         .sheet(item: $create) { edit in
             ProviderEventEditor(engine: engine, edit: edit)
         }
@@ -61,10 +69,11 @@ public struct ProviderCalendarsView: View {
         }),
         presenting: prompt) { value in
             Button(value.action, role: value.isDestructive ? .destructive : nil) {
+                guard let context = confirmationContext else { return }
                 Task {
                     switch value {
-                    case let .select(calendar): await session.select(calendar)
-                    case let .remove(id, _): await session.remove(calendarID: id)
+                    case let .select(calendar): await session.select(calendar, context: context)
+                    case let .remove(id, _): await session.remove(calendarID: id, context: context)
                     case let .signOut(account): await session.signOut(account)
                     }
                 }
@@ -73,6 +82,11 @@ public struct ProviderCalendarsView: View {
         } message: { value in
             Text(value.detail(cloud: engine.syncMonitor.cloudEnabled))
         }
+    }
+
+    private func confirm(_ value: Prompt) {
+        confirmationContext = session.contextID
+        prompt = value
     }
 
     @ViewBuilder private var refreshButton: some View {
@@ -172,7 +186,7 @@ public struct ProviderCalendarsView: View {
                         }
                         Spacer()
                         if account.selected[calendar.id] == nil {
-                            Button("Show") { prompt = .select(calendar) }.buttonStyle(.bordered)
+                            Button("Show") { confirm(.select(calendar)) }.buttonStyle(.bordered)
                         } else if calendar.canEdit {
                             Button {
                                 do {
@@ -212,7 +226,7 @@ public struct ProviderCalendarsView: View {
                     }
                 }
                 Spacer()
-                Button("Sign out here", role: .destructive) { prompt = .signOut(account) }
+                Button("Sign out here", role: .destructive) { confirm(.signOut(account)) }
             }
             .buttonStyle(.borderless)
         } header: {
@@ -233,7 +247,7 @@ public struct ProviderCalendarsView: View {
     }
 
     private func removeButton(_ id: String, title: String) -> some View {
-        Button("Remove display copy", role: .destructive) { prompt = .remove(id, title) }
+        Button("Remove display copy", role: .destructive) { confirm(.remove(id, title)) }
             .font(.caption)
             .buttonStyle(.borderless)
     }
@@ -399,5 +413,10 @@ struct ConnectProviderView: View {
             }
         }
         .formStyle(.grouped)
+        .onChange(of: session.contextID) { old, _ in
+            if old != nil {
+                dismiss()
+            }
+        }
     }
 }

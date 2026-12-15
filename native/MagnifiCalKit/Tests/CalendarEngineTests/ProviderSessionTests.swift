@@ -39,7 +39,7 @@ final class ProviderSessionTests: XCTestCase {
     let event: [String: Any] = ["id": "one", "etag": "\"1\"", "summary": "Fixture", "organizer": ["self": true],
                                 "start": ["date": "2026-12-12"], "end": ["date": "2026-12-13"]]
     var visible: ProviderFixture.Reply {
-        (200, ["items": [event]])
+        (200, ["items": [event], "nextSyncToken": "cursor"])
     }
 
     private func makeEngine() -> CalendarEngine {
@@ -88,7 +88,7 @@ final class ProviderSessionTests: XCTestCase {
         XCTAssertTrue(session.accounts.isEmpty)
         XCTAssertEqual(engine.externalSnapshots, [snapshot])
         XCTAssertThrowsError(try session.editEvent(boxID: id))
-        await session.remove(calendarID: source.id)
+        try await session.remove(calendarID: source.id, context: XCTUnwrap(session.contextID))
         XCTAssertTrue(engine.externalSnapshots.isEmpty)
         let requests = await fixture.calls
         XCTAssertEqual(requests.count, 4)
@@ -107,7 +107,7 @@ final class ProviderSessionTests: XCTestCase {
             (401, [:]),
             (200, rotated),
             list,
-            (200, ["items": []]),
+            (200, ["items": [], "nextSyncToken": "cursor-2"]),
         ])
         let session = ProviderCalendarSession(engine: engine, vault: vault, transport: fixture)
         _ = await connect(session)
@@ -127,7 +127,11 @@ final class ProviderSessionTests: XCTestCase {
 
     func testScopeChangeDiscardsLatePagesAndBlocksOldEdits() async throws {
         let engine = makeEngine()
-        let fixture = try ProviderFixture(signIn + [visible, list, (200, ["items": []])]) { ordinal in
+        let fixture = try ProviderFixture(signIn + [
+            visible,
+            list,
+            (200, ["items": [], "nextSyncToken": "cursor-2"]),
+        ]) { ordinal in
             if ordinal == 6 {
                 await MainActor.run { engine.syncMonitor.account = .connected("another-identity") }
             }
@@ -235,5 +239,128 @@ final class ProviderSessionTests: XCTestCase {
         XCTAssertFalse(engine.providerCalendars.available, "Temporary data must never use the real vault")
         let calls = await fixture.calls
         XCTAssertTrue(calls.isEmpty)
+    }
+}
+
+extension ProviderSessionTests {
+    func testProviderPullPersistsAndReopensInAReadOnlyEngineWithoutTheGrant() async throws {
+        let engine = CalendarEngine()
+        engine.year = 2026
+        engine.syncMonitor.account = .connected("identity")
+        let fixture = try ProviderFixture(signIn + [visible])
+        let session = ProviderCalendarSession(engine: engine, vault: MemoryProviderVault(), transport: fixture)
+        _ = await connect(session)
+        let source = try XCTUnwrap(session.accounts.first?.calendars.first)
+        await session.select(source)
+        let snapshot = try XCTUnwrap(engine.externalSnapshots.first)
+        let id = try XCTUnwrap(snapshot.events.first?.boxID)
+        XCTAssertTrue(engine.isProviderEvent(id))
+        XCTAssertTrue(engine.imported.bands.contains { $0.id == id && $0.title == "Fixture" })
+        try await session.signOut(XCTUnwrap(session.accounts.first))
+        let reopened = CalendarEngine(cloudReadOnly: true)
+        XCTAssertEqual(reopened.externalSnapshots, [snapshot])
+        XCTAssertTrue(reopened.isProviderEvent(id))
+        XCTAssertTrue(reopened.isImported(id))
+        let locked = ProviderCalendarSession(engine: reopened, vault: MemoryProviderVault(), transport: fixture)
+        XCTAssertNotNil(locked.unavailableReason)
+        let allowed = await connect(locked)
+        XCTAssertFalse(allowed)
+        XCTAssertThrowsError(try locked.editEvent(boxID: id))
+        try await session.remove(calendarID: snapshot.id, context: XCTUnwrap(session.contextID))
+        let removed = CalendarEngine(cloudReadOnly: true)
+        XCTAssertTrue(removed.externalSnapshots.isEmpty)
+        XCTAssertNotNil(removed.externalCalendarRemoved(at: snapshot.id))
+    }
+
+    func testStaleConfirmationCannotChangeAnIdenticallyNamedAccountInAnotherScope() async throws {
+        let engine = makeEngine()
+        let fixture = try ProviderFixture(signIn + signIn + [visible])
+        let session = ProviderCalendarSession(engine: engine, vault: MemoryProviderVault(), transport: fixture)
+        _ = await connect(session)
+        let originalContext = try XCTUnwrap(session.contextID)
+        let account = try XCTUnwrap(session.accounts.first)
+        let source = try XCTUnwrap(account.calendars.first)
+        engine.syncMonitor.account = .connected("different-identity")
+        _ = await connect(session)
+        XCTAssertNotEqual(session.contextID, originalContext)
+        await session.select(source, context: originalContext)
+        XCTAssertNil(session.accounts.first?.selected[source.id])
+        await session.select(source)
+        XCTAssertEqual(engine.externalSnapshots.count, 1)
+        await session.remove(calendarID: source.id, context: originalContext)
+        XCTAssertEqual(engine.externalSnapshots.count, 1)
+        await session.signOut(account)
+        XCTAssertEqual(session.accounts.count, 1)
+        XCTAssertEqual(session.accounts.first?.selected[source.id], source.title)
+    }
+
+    func testAnUnstoredBatchCannotAdvanceTheCursor() async throws {
+        let engine = makeEngine()
+        let fixture = try ProviderFixture(signIn + [visible, list, visible])
+        let session = ProviderCalendarSession(engine: engine, vault: MemoryProviderVault(), transport: fixture)
+        let accept = engine.onExternalCalendarSnapshot
+        engine.onExternalCalendarSnapshot = { [weak engine] _ in engine?.syncMonitor.externalStoreError = true }
+        _ = await connect(session)
+        let source = try XCTUnwrap(session.accounts.first?.calendars.first)
+        await session.select(source)
+        XCTAssertEqual(session.message, ProviderFailure.storage.errorDescription)
+        engine.onExternalCalendarSnapshot = accept
+        await session.refresh()
+        let calls = await fixture.calls
+        let query = try XCTUnwrap(calls.last?.url?.query)
+        XCTAssertTrue(query.contains("timeMin="))
+        XCTAssertFalse(query.contains("syncToken="))
+        XCTAssertEqual(engine.externalSnapshots.first?.events.count, 1)
+    }
+
+    func testYearChangesDuringPullCoalesceAndExpandCoverage() async throws {
+        let engine = makeEngine()
+        let fixture = try ProviderFixture(signIn + [visible, list, visible]) { ordinal in
+            if ordinal == 4 {
+                await MainActor.run {
+                    engine.year = 2030
+                    engine.providerCalendars.scheduleRefresh()
+                    engine.year = 2031
+                    engine.providerCalendars.scheduleRefresh()
+                }
+            }
+        }
+        let session = ProviderCalendarSession(engine: engine, vault: MemoryProviderVault(), transport: fixture)
+        engine.providerCalendars = session
+        let updated = expectation(description: "Refresh after year change")
+        let to = try ProviderDates.day("2033-01-01")
+        engine.onExternalCalendarSnapshot = { [weak engine] result in
+            engine?.syncMonitor.externalSnapshots = [result]
+            if result.to == to {
+                updated.fulfill()
+            }
+        }
+        _ = await connect(session)
+        let source = try XCTUnwrap(session.accounts.first?.calendars.first)
+        await session.select(source)
+        await fulfillment(of: [updated], timeout: 3)
+        let calls = await fixture.calls
+        XCTAssertEqual(calls.count, 6)
+        let scope = try XCTUnwrap(engine.externalSnapshots.first)
+        XCTAssertEqual(scope.from, try ProviderDates.day("2025-01-01"))
+        XCTAssertEqual(scope.to, to)
+    }
+
+    func testActualCalendarSwitchRejectsALateProviderPage() async throws {
+        let engine = makeEngine()
+        let fixture = try ProviderFixture(signIn + [visible]) { ordinal in
+            if ordinal == 4 {
+                await MainActor.run { _ = engine.createCalendar(named: "Other") }
+            }
+        }
+        let session = ProviderCalendarSession(engine: engine, vault: MemoryProviderVault(), transport: fixture)
+        _ = await connect(session)
+        let source = try XCTUnwrap(session.accounts.first?.calendars.first)
+        let before = engine.activeCalendarId
+        defer { engine.switchCalendar(to: before) }
+        await session.select(source)
+        XCTAssertNotEqual(engine.activeCalendarId, before)
+        XCTAssertTrue(engine.externalSnapshots.isEmpty)
+        XCTAssertTrue(session.accounts.isEmpty)
     }
 }
