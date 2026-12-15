@@ -1,3 +1,5 @@
+> **Current native project · MagnifiCal** — See [direction and release workflow](docs/magnifical/README.md), [Duo layouts](docs/magnifical/duo.md) and [native source](native/). The GridCal overview below describes the earlier web tracker.
+
 # GridCal
 
 GridCal is a yearly tracker designed for visibility, minimalism, and usability.

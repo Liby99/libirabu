@@ -1,0 +1,27 @@
+# Calendars, invitations and iCloud
+
+## What the user should experience
+
+Connect on the Mac. Open MagnifiCal on a second device signed in to the same iCloud account and see every successfully imported event, including exceptions and all-day events, without another provider login. Display the last successful refresh and coverage while offline. Request authorization on the second device only for actions requiring the provider. An expired token or a limited result page must never wipe a good snapshot.
+
+## Data ownership
+
+1. Use the existing local stores for fast display and edits, and the user's private CloudKit database as the central copy across devices. Keep app-owned items, provider-owned projections and personal annotations distinct. Key provider data by account, calendar, stable event ID and occurrence identity. Combine a source change and its deletions transactionally. Avoid duplicate rows from the same source on multiple devices.
+2. Persist only the event and provenance data needed for display. Scope records to the active calendar and iCloud account. Keep refresh tokens, passwords, secret feed URLs, private keys and paging credentials out of CloudKit event records, exported backups, fixtures, crash reports and logs. Use device Keychain and system authorization. Respect account policies that forbid cloud copies. Make removal of a shared projection an explicit action separate from signing out locally.
+3. Start without a MagnifiCal backend. A connected device pulls changes when active, on explicit refresh and during permitted background time. Other devices can view the latest complete snapshot. Provider changes made while all authorized devices sleep cannot arrive instantly. Surface this limit with timestamps and a reconnect action. Consider a minimal push relay only if measured freshness warrants it.
+4. Preserve local pending work over incoming batches. Use idempotent saves, version checks, per-calendar cursors and deletion markers. Debounced saves must survive suspension, account changes, calendar switching and failed uploads. Isolate development and production data. Test CloudKit schema and entitlements on signed devices before deployment.
+
+## Google and Microsoft
+
+- Keep ICS subscriptions read-only. Provider-authorized calendars need calendar selection, refresh, create, edit, delete, conflicts, permission checks and reconnect. Never silently convert a local edit into an invitation or edit someone else's meeting without the required role.
+- Prefer installed-app authorization with PKCE and the system browser. [Google](https://developers.google.com/identity/protocols/oauth2/native-app) and [Microsoft](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow) require app registrations and suitable redirects. Do not embed confidential service credentials in the app. Apple Calendar accounts are another path for calendars writable through EventKit.
+- [Google synchronization](https://developers.google.com/workspace/calendar/api/guides/sync) uses all pages before committing a sync token. An invalid token calls for a full reload with the old display retained until success. Use [conditional updates](https://developers.google.com/workspace/calendar/api/guides/version-resources) to avoid stomping a newer edit.
+- [Microsoft Graph calendar views](https://learn.microsoft.com/en-us/graph/delta-query-events) track changes by date range. Follow each trusted continuation URL, retain the delta link after the final page and extend coverage as the user navigates. Request [stable IDs](https://learn.microsoft.com/en-us/graph/outlook-immutable-id). Preserve exceptions, offsets and exclusive ends.
+
+## Custom invitations
+
+Compose an editable subject and message with recipients and a preview. Support an independent sending account so delivery does not require either calendar provider. The sending identity must match the organizer or an authorized delegate. Confirm before sending. Avoid duplicate invitations when an external provider is already notifying attendees.
+
+Use one standards-based calendar request for heterogeneous recipients. Provide a readable text part and a matching text/calendar MIME part with a usable .ics filename. Use a stable UID, an increasing SEQUENCE for updates, DTSTAMP, organizer, attendee RSVP parameters, start/end and escaped UTF-8 text. Preserve UTC instants and exclusive all-day ends. Support REQUEST for new/updated events, CANCEL for removal and REPLY for participation. A recipient's client and account settings determine whether the event is automatically added.
+
+Test long Unicode lines, CRLF injection, duplicate recipients, date changes, cancellation and delivery errors. Verify actual Accept, Tentative, Decline, update and cancellation in Apple Mail/Calendar, Gmail/Google Calendar, Outlook/Microsoft 365 and an independent client using controlled mailboxes. No live test mail without permission. Standards are [iCalendar](https://www.rfc-editor.org/rfc/rfc5545), [iTIP](https://www.rfc-editor.org/rfc/rfc5546), [iMIP](https://www.rfc-editor.org/rfc/rfc6047) and [Internet Message Format](https://www.rfc-editor.org/rfc/rfc5322).

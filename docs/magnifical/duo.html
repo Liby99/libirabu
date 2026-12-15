@@ -1,0 +1,210 @@
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8">
+<title>MagnifiCal · Duo study</title>
+<div id="mgc-duo" class="viz-dotted-background">
+  <div class="study">
+    <label>Display
+      <select aria-label="Display and pose">
+        <option value="outer">Outer</option>
+        <option value="wide" selected>Inner · Landscape</option>
+        <option value="book">Inner · Landscape · Half-folded</option>
+        <option value="tall">Inner · Portrait</option>
+        <option value="desk">Inner · Portrait · Half-folded</option>
+      </select>
+    </label>
+    <span class="caption" aria-live="polite"></span>
+  </div>
+  <div class="stage">
+    <div class="device" aria-label="MagnifiCal calendar">
+      <div class="workspace">
+        <section class="canvas">
+          <div class="datebar">
+            <button data-act="scope" aria-label="Switch day and week view">2026　›　Dec　›　Wk 3</button>
+            <button data-act="today">Today</button>
+          </div>
+          <div class="hours"></div>
+        </section>
+        <aside aria-label="Details and dashboard">
+          <div class="tabs">
+            <button data-tab="Event">Event</button>
+            <button data-tab="To-do">To-do</button>
+            <button data-tab="Note">Note</button>
+          </div>
+          <div class="detail"></div>
+        </aside>
+      </div>
+      <div class="rail">
+        <span class="camera" aria-hidden="true"></span>
+        <div class="actions">
+          <button data-act="scope" aria-label="Switch day and week view"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="4"/><path d="M3 10h18M8 3v4m8-4v4M9 10v11m6-11v11"/></svg></button>
+          <button data-act="dashboard" aria-label="Toggle dashboard"><svg viewBox="0 0 24 24"><path d="m2 6 2 2 4-4m3 2h10M2 13l2 2 4-4m3 2h10M11 20h10"/><circle cx="4" cy="20" r="1.4"/></svg></button>
+          <button data-act="new" aria-label="Draft event"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<style>
+#mgc-duo{color-scheme:light dark;--paper:light-dark(#fff,#19191d);--ink:light-dark(#202227,#f6f6fa);--faint:light-dark(#686b75,#bdbfc9);--rule:light-dark(#e1e2e7,#393940);--tint:light-dark(#f5f6fa,#28282e);--blue:light-dark(#175cae,#95c7ff);--peach:light-dark(#974419,#ffbb85);--green:light-dark(#147361,#90e6ce);--red:light-dark(#ba2439,#ff7886);--lav:light-dark(#6f48b2,#cfb6ff);color:var(--ink);font:14px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;padding:14px 6px 20px;container-type:inline-size}
+#mgc-duo *{box-sizing:border-box}
+#mgc-duo .study,#mgc-duo .datebar,#mgc-duo .tabs,#mgc-duo .actions,#mgc-duo .rail{display:flex;align-items:center;justify-content:space-between}
+#mgc-duo .study{margin:0 auto 18px;max-width:910px;gap:10px;flex-wrap:wrap}
+#mgc-duo label{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#mgc-duo select{color:var(--ink);font:inherit;font-weight:550;border:1px solid var(--rule);background:var(--paper);border-radius:12px;max-width:100%;padding:9px 10px;min-height:44px}
+#mgc-duo .caption{font-size:12px;color:var(--faint)}
+#mgc-duo .stage{display:grid;place-items:center}
+#mgc-duo .device{position:relative;width:min(100%,910px);background:var(--paper);border:5px solid light-dark(#26262b,#55565b);border-radius:38px;box-shadow:0 8px 24px #0002;display:flex;overflow:hidden;--gap:0px;--bar:54px;--row:73px;--columns:1;--panel:36%;--show:1}
+#mgc-duo .device[data-pose="outer"]{width:min(100%,438px)}
+#mgc-duo .device[data-tall="true"]{width:min(100%,610px);flex-direction:column;--bar:0px;--row:65px}
+#mgc-duo .device[data-pose="desk"]{--row:52px}
+#mgc-duo .device[data-fold="true"]{--gap:18px;--panel:calc(50% - var(--bar) / 2 - var(--gap) / 2)}
+#mgc-duo .workspace{display:flex;flex:1;min-width:0;gap:var(--gap);position:relative;background:linear-gradient(90deg,var(--rule),var(--tint),var(--rule)) center/var(--gap) 100% no-repeat,var(--rule)}
+#mgc-duo [data-tall="true"] .workspace{flex-direction:column;background:var(--rule)}
+#mgc-duo .canvas{position:relative;min-width:0;flex:1;background:var(--paper);padding:12px 0 16px}
+#mgc-duo button{font:inherit;cursor:pointer;color:inherit;background:none;border:0;padding:0;min-height:44px}
+#mgc-duo button:focus-visible,#mgc-duo textarea:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+#mgc-duo .datebar{padding:0 13px 6px 20px;font-size:13px;font-weight:600}
+#mgc-duo [data-act="today"]{color:var(--red);font-weight:550}
+#mgc-duo .hours{display:grid;grid-template-columns:37px repeat(var(--columns),minmax(0,1fr));grid-template-rows:40px repeat(6,var(--row));font-variant-numeric:tabular-nums}
+#mgc-duo .day{border-left:1px dashed var(--rule);grid-row:1 / -1;text-align:center}
+#mgc-duo .day b{display:block;font-size:12px;letter-spacing:.03em;font-weight:550;padding:9px 0 0;white-space:nowrap}
+#mgc-duo .current{color:var(--red);background:color-mix(in srgb,var(--red) 4%,transparent)}
+#mgc-duo .hour{grid-column:1/-1;border-top:1px dashed var(--rule);font-size:10px;color:var(--faint);padding:3px 0 0 5px;pointer-events:none}
+#mgc-duo .block{position:relative;display:flex;flex-direction:column;align-items:flex-start;line-height:1.25;color:var(--event);background:color-mix(in srgb,var(--event) 14%,var(--paper));text-align:left;font-size:12px;border-radius:10px;padding:6px 7px;margin:3px;overflow:hidden;overflow-wrap:anywhere;font-weight:600}
+#mgc-duo .block small{font-size:11px;font-weight:450;margin-top:3px}
+#mgc-duo .block[aria-pressed="true"]{box-shadow:0 0 0 1.7px var(--event) inset;background:color-mix(in srgb,var(--event) 23%,var(--paper))}
+#mgc-duo .rail{width:var(--bar);flex-direction:column;justify-content:flex-start;gap:30px;background:var(--paper);padding:16px 6px 16px 0}
+#mgc-duo .camera{display:block;background:light-dark(#18181d,#050507);height:16px;width:16px;border-radius:50%}
+#mgc-duo .actions{flex-direction:column;gap:3px;padding:2px;border:1px solid var(--rule);border-radius:26px;background:var(--paper);box-shadow:0 4px 16px #0001}
+#mgc-duo .actions button{width:44px;height:44px;display:grid;place-items:center}
+#mgc-duo .actions svg{width:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#mgc-duo [data-tall="true"] .rail{width:100%;padding:8px 16px 12px}
+#mgc-duo [data-tall="true"] .actions{flex-direction:row}
+#mgc-duo [data-tall="true"] .camera{display:none}
+#mgc-duo aside{flex:none;width:var(--panel);padding:18px;background:var(--paper);border-left:1px solid var(--rule);min-width:0}
+#mgc-duo [data-tall="true"] aside{width:100%;border-top:1px solid var(--rule);border-left:none}
+#mgc-duo [data-pose="desk"] aside{min-height:369px}
+#mgc-duo [data-fold="true"] aside{border:0}
+#mgc-duo aside[hidden]{display:none}
+#mgc-duo .tabs{gap:3px;background:var(--tint);border-radius:24px;padding:3px;max-width:350px}
+#mgc-duo .tabs button{flex:1;font-size:13px;color:var(--faint);border-radius:22px}
+#mgc-duo .tabs button[aria-pressed="true"]{background:var(--paper);color:var(--ink);box-shadow:0 1px 4px #0001;font-weight:600}
+#mgc-duo .detail{margin-top:22px;overflow-wrap:anywhere}
+#mgc-duo .detail h2{font-size:24px;letter-spacing:-.6px;line-height:1.1;margin:9px 0}
+#mgc-duo .detail p{line-height:1.5;margin:14px 0;color:var(--faint)}
+#mgc-duo .tag{font-size:12px;font-weight:600;color:var(--event)}
+#mgc-duo .detail label{padding:11px 0;border-top:1px solid var(--rule);gap:6px;flex-wrap:nowrap;min-height:44px}
+#mgc-duo .detail input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:var(--blue)}
+#mgc-duo .detail label:has(:checked){text-decoration:line-through;color:var(--faint)}
+#mgc-duo .detail textarea{resize:vertical;background:var(--tint);font:inherit;font-size:16px;color:inherit;width:100%;padding:14px;min-height:122px;border:none;border-radius:15px}
+#mgc-duo [data-small="true"] aside{position:absolute;bottom:0;left:0;right:0;width:100%;border-radius:22px 22px 0 0;box-shadow:0 -5px 28px #0002;z-index:2;border:none;padding:13px 16px}
+#mgc-duo [data-small="true"] .detail{margin-top:14px}
+#mgc-duo [data-small="true"] .detail h2{font-size:19px}
+#mgc-duo [data-small="true"] .detail label{min-height:42px;padding:5px 0}
+@container(max-width:635px){
+  #mgc-duo [data-pose="book"]{--bar:0px;--gap:12px;--row:78px;flex-direction:column}
+  #mgc-duo [data-pose="book"] .rail{flex-direction:row;width:100%;padding:8px 0;justify-content:center}
+  #mgc-duo [data-pose="book"] .actions{flex-direction:row}
+  #mgc-duo [data-pose="book"] .camera,#mgc-duo [data-pose="book"] [data-act="today"]{display:none}
+  #mgc-duo [data-pose="book"] .datebar{padding:0 3px 6px 8px;font-size:11px}
+  #mgc-duo [data-pose="book"] aside{padding:12px 6px}
+  #mgc-duo [data-pose="book"] .tabs{flex-wrap:wrap;border-radius:14px}
+  #mgc-duo [data-pose="book"] .tabs button{min-width:50px;font-size:12px}
+  #mgc-duo [data-pose="book"] .detail h2{font-size:17px}
+  #mgc-duo [data-pose="book"] .detail{font-size:12px}
+  #mgc-duo [data-pose="book"] .block{font-size:11px;padding:4px}
+}
+</style>
+<script>
+(() => {
+  const root = document.getElementById('mgc-duo');
+  const $ = s => root.querySelector(s);
+  const device = $('.device'), picker = $('select'), panel = $('aside');
+  const events = [
+    [0,0,1,'Plan sprint','blue','Outline the next two weeks.','Check milestones'],
+    [0,2,2,'Studio','lav','Work through the first prototype.','Review early sketches'],
+    [1,1,2,'Design review','green','Check the week view and the new calendar drawer.','Bring layout studies'],
+    [1,4,1,'Office hours','peach','Open questions and feedback.','Write a short recap'],
+    [2,0,2,'Draft paper','blue','Work on the next revision.','Verify figures'],
+    [2,3,1,'Lunch','peach','Meet at the café.','Check the reservation'],
+    [3,2,2,'Lab meeting','green','Walk through this week’s results.','Prepare slides'],
+    [4,1,1,'Check-in','lav','Discuss the release.','Update the schedule'],
+    [4,4,2,'Deep work','blue','Finish the next draft.','Collect references']
+  ];
+  const dates = ['Mon 14','Tue 15','Wed 16','Thu 17','Fri 18'];
+  const hints = {outer:'Compact · slide-up details',wide:'Open canvas · side controls',book:'Book · timeline and details',tall:'Open canvas · bottom controls',desk:'Tabletop · timeline above the editor'};
+  const state = {id:2, tab:'Event', day:false, side:false, draft:'', notes:events.map(e=>e[5]), done:[], density:1};
+  function draw() {
+    const pose = picker.value, tall = ['tall','desk'].includes(pose), fold = ['desk','book'].includes(pose);
+    const small = pose === 'outer' || (!fold && !tall && root.clientWidth < 650);
+    Object.assign(device.dataset, {pose, tall, fold, small});
+    $('.caption').textContent = hints[pose];
+    panel.hidden = !(fold || state.side);
+    const available = $('.canvas').clientWidth - 37;
+    const n = state.day ? 1 : available >= 480 ? 5 : available >= 255 ? 3 : 1;
+    const e = events[state.id], start = Math.max(0,Math.min(e[0]-Math.floor(n/2),5-n));
+    device.style.setProperty('--columns',n);
+    $('.datebar button').textContent = available < 175 ? 'Dec '+(14+e[0])+'  ›' : '2026  ›  Dec  ›  '+(state.day?dates[e[0]]:'Wk 3');
+    let html = '';
+    for (let j=0;j<n;j++) html += '<div style="grid-column:'+(j+2)+'" class="day '+(j+start===1?'current':'')+'"><b>'+dates[j+start]+'</b></div>';
+    for (let j=0;j<6;j++) html += '<div class="hour" style="grid-row:'+(j+2)+'">'+((j+8)%12||12)+(j<4?' AM':' PM')+'</div>';
+    events.forEach(([d,h,len,title,color],i) => {
+      if(d<start || d>=start+n) return;
+      html += '<button class="block" data-event="'+i+'" aria-pressed="'+(state.id===i)+'" style="grid-column:'+(d-start+2)+';grid-row:'+(h+2)+' / span '+len+';--event:var(--'+color+')">'+title+(len>1?'<small>'+((h+8)%12||12)+'–'+((h+8+len)%12||12)+'</small>':'')+'</button>';
+    });
+    $('.hours').innerHTML = html;
+    root.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===state.tab));
+    const tasks = (state.tab==='To-do' ? [2,4,6,7] : [state.id]).map(i=>'<label><input type="checkbox" data-check="'+i+'" '+(state.done.includes(i)?'checked':'')+'>'+events[i][6]+'</label>').join('');
+    let info = '<span class="tag" style="--event:var(--'+e[4]+')">'+dates[e[0]]+' Dec · '+((e[1]+8)%12||12)+':00 '+(e[1]<4?'AM':'PM')+'</span>';
+    if(state.tab==='Event') info+='<h2>'+e[3]+'</h2><p></p>'+tasks;
+    else if(state.tab==='To-do') info='<h2>This week</h2>'+tasks;
+    else info+='<h2>'+(state.tab==='Draft'?'New event':e[3])+'</h2><textarea aria-label="Draft text" placeholder="Add a title or note"></textarea>';
+    $('.detail').innerHTML=info;
+    if($('.detail p')) $('.detail p').textContent=state.notes[state.id];
+    if($('textarea')) $('textarea').value=state.tab==='Draft'?state.draft:state.notes[state.id];
+  }
+  function save() {
+    if(window.openai?.setWidgetState) window.openai.setWidgetState({modelContent:{pose:picker.value},privateContent:{id:state.id,tab:state.tab,day:state.day,side:state.side}}).catch(()=>{});
+  }
+  function restore(s) {
+    if (s?.modelContent?.pose in hints) picker.value=s.modelContent.pose;
+    const p=s?.privateContent;
+    if(p && Number.isInteger(p.id) && events[p.id] && ['Event','To-do','Note','Draft'].includes(p.tab)) Object.assign(state,{id:p.id,tab:p.tab,day:!!p.day,side:!!p.side});
+    draw();
+  }
+  picker.addEventListener('change',()=>{draw();save()});
+  root.addEventListener('click',ev=>{
+    const b=ev.target.closest('button'); if(!b)return;
+    const {act,event,tab}=b.dataset;
+    if(event!=null){state.id=Number(event);state.tab='Event';state.side=true}
+    if(tab)state.tab=tab;
+    if(act==='scope')state.day=!state.day;
+    if(act==='today'){state.id=2;state.day=false}
+    if(act==='new'){state.tab='Draft';state.side=true}
+    if(act==='dashboard'){
+      if(device.dataset.fold==='true') state.tab=state.tab==='To-do'?'Event':'To-do';
+      else {state.side=!state.side;if(state.side)state.tab='To-do'}
+    }
+    draw(); save();
+  });
+  root.addEventListener('input',ev=>{
+    if(ev.target.matches('textarea')){
+      if(state.tab==='Draft')state.draft=ev.target.value;
+      else state.notes[state.id]=ev.target.value;
+    }
+    if(ev.target.matches('[data-check]')){
+      const id=Number(ev.target.dataset.check);
+      state.done=state.done.filter(i=>i!==id); if(ev.target.checked)state.done.push(id);
+    }
+  });
+  restore(window.openai?.widgetState);
+  window.addEventListener('openai:set_globals',e=>{if(e.detail?.globals?.widgetState)restore(e.detail.globals.widgetState)});
+  let last=root.clientWidth;
+  new ResizeObserver(()=>{if(root.clientWidth!==last){last=root.clientWidth;draw()}}).observe(root);
+  if(globalThis.Tweak){
+    const tweak=new Tweak({container:device,onChange:()=>{device.style.setProperty('--row',state.density+'px')}});
+    state.density=73;
+    tweak.addSlider(state,'density',{label:'Hour height',min:54,max:84,unit:'px'});
+  }
+})();
+</script>
