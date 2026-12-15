@@ -219,6 +219,11 @@ public final class CalendarEngine {
     public var altTz: String = "none" // View ▸ Alternative Timezone → the second hour column; "none" = off
     public internal(set) var now: Date = .init()
 
+    /// Components shared by Today, keyboard navigation, and pinch anchors.
+    var displayedNow: DateComponents {
+        DeadlineTZ.calendar(mainTz).dateComponents([.year, .month, .day, .hour, .minute], from: now)
+    }
+
     /// Fractional-hour shift for the alt-tz hour column (nil = off). DST-aware at `now`.
     private var altDeltaHours: CGFloat? {
         guard altTz != "none", !altTz.isEmpty, altTz != mainTz else { return nil }
@@ -559,7 +564,9 @@ public final class CalendarEngine {
 
     public init(cloudReadOnly: Bool = false) {
         self.cloudReadOnly = cloudReadOnly
-        let c = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+        let initialZone = UserDefaults.standard.string(forKey: PrefKeys.mainTz) ?? "auto"
+        let clock = DeadlineTZ.calendar(initialZone)
+        let c = clock.dateComponents([.year, .month, .day], from: Date())
         year = c.year ?? 2026
         systemYear = c.year ?? 2026
         focus = (c.month ?? 1) - 1
@@ -571,7 +578,7 @@ public final class CalendarEngine {
         // and restore its persisted content into `items`.
         store = ItemStore(calendarId: registry.activeId)
         restoreItemsFromStore()
-        mainTz = UserDefaults.standard.string(forKey: PrefKeys.mainTz) ?? "auto" // View ▸ Current Timezone
+        mainTz = initialZone
         altTz = UserDefaults.standard.string(forKey: PrefKeys.altTz) ?? "none" // View ▸ Alternative Timezone
         migrateAnchors() // stamp anchorTz on legacy items (needs mainTz resolved above)
         // The timeline scale-bar's chosen hour height survives restarts.
@@ -581,7 +588,7 @@ public final class CalendarEngine {
         if Self.isDemoMode {
             // Deterministic recordings: pin "now" to 4 pm so the CURRENT TIME pill, the now-line, and every
             // time-anchored scroll (jumpToDay centers around now) look identical whenever a scene runs.
-            now = Calendar.current.date(bySettingHour: 16, minute: 0, second: 0, of: Date()) ?? now
+            now = clock.date(bySettingHour: 16, minute: 0, second: 0, of: Date()) ?? now
         } else {
             nowTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
                 Task { @MainActor in self?.now = Date(); self?.wake() } // refresh the now-line (a render must run)

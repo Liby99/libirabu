@@ -673,7 +673,7 @@ extension CalendarEngine {
 
     /// Whether the currently-targeted week window (focus + week) contains today.
     func weekContainsToday() -> Bool {
-        let c = Calendar.current.dateComponents([.year, .month, .day], from: now)
+        let c = displayedNow
         guard c.year == year, let cm = c.month, let cd = c.day else { return false }
         return weekContains(cm - 1, cd)
     }
@@ -692,16 +692,16 @@ extension CalendarEngine {
             return false
         }
         let d = CGFloat(relDom) - (1 - CGFloat(firstDOW(year, focus)) + week * 7) // vs window start
-        return d > -1 && d < 7
+        // Partial windows expose three or five days. Count a clipped day while
+        // dragging, but ignore rounding noise along a settled column edge.
+        return d > -1 + 1e-8 && d < viewport.weekDaysVisible - 1e-8
     }
 
     /// Current wall-clock time as a fractional hour (0–24), for anchoring the timeline scroll.
     private func nowFrac() -> CGFloat {
         // The now-line sits at the current instant expressed in the VIEW (main) timezone, so it lines up
         // with events once they're converted into that zone (not the device zone, which may differ).
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = TimeZone(identifier: DeadlineTZ.iana(mainTz)) ?? .current
-        let c = cal.dateComponents([.hour, .minute], from: now)
+        let c = displayedNow
         return CGFloat(c.hour ?? 0) + CGFloat(c.minute ?? 0) / 60
     }
 
@@ -710,7 +710,7 @@ extension CalendarEngine {
     /// it; else the keyboard block cursor's day when IT is visible; else the window's first
     /// day. (The caller clamps: leading spillover days can't be zoomed into.)
     private func panelPinchRelDom() -> Int {
-        let c = Calendar.current.dateComponents([.year, .month, .day], from: now)
+        let c = displayedNow
         if let cm = c.month, let cd = c.day, c.year == year, weekContains(cm - 1, cd),
            let rd = relDomOf(year, focus, year, cm - 1, cd) {
             return rd
@@ -725,7 +725,7 @@ extension CalendarEngine {
     /// Same preference at MONTH level, as a week index: today's week when the shown month
     /// contains today; else the block cursor's week; else the month's first week window.
     private func panelPinchWeekInMonth() -> CGFloat {
-        let c = Calendar.current.dateComponents([.year, .month, .day], from: now)
+        let c = displayedNow
         if let cm = c.month, let cd = c.day, c.year == year, cm - 1 == focus {
             return weekFor(dom: cd)
         }

@@ -26,7 +26,9 @@
 | `97eb447` | Verified both Files pickers on iPhone. Exported the invitations, subscription copies and calendar list recovery to public source. |
 | `23f6798` | Scope successful iCloud fetch dates by calendar and account, limit registry fetches to the list and surface failed sync operations. |
 | `6efb586` | Verified toolbar actions and event drafts through both landscape orientations on iPhone. |
-| Current | Preserve disjoint external calendar ranges and show unfetched gaps. A synthetic three-store test covers out-of-order delivery and duplicate messages. |
+| `1fedd95` | Preserve disjoint external calendar ranges and show unfetched gaps. A synthetic three-store test covers out-of-order delivery and duplicate messages. |
+| `9017175` | Integrated the Google and Microsoft year-range picker and cancellable complete reads. Both unsigned app builds and 421 package tests passed. |
+| Current | Three- and five-day week focus, and matching Today navigation and labels in the selected time zone. Both regressions reproduced and 423 package tests passed. |
 
 Private development is in `libirabu` on `main`. Sibling worktrees are `../mgc-mobile` (feat/mobile-calendar), `../mgc-direction` (docs/magnifical-direction), `../mgc-integrations` (feat/calendar-interop), `../mgc-ipad` (feat/ipad-workspace) and `../mgc-perf` (perf/frame-pacing). These are Git worktrees of the private repository. The separate `../magnifical` checkout is the public distribution repository. [Public source 3a66c32](https://github.com/Liby99/magnifical/commit/3a66c324608eb4b1ab3035a87abac5c3a8ae0367) corresponds to private `97eb447`. The isolated export passed its safety scan, diff review, 408 package tests, unsigned Mac build and iOS build-for-testing. GitHub CI passed for this source revision. Release tags, downloadable binaries and TestFlight remain unchanged. No real invitations, logins or calendar writes were performed.
 
@@ -41,6 +43,6 @@ Private development is in `libirabu` on `main`. Sibling worktrees are `../mgc-mo
 ## Resume in this order
 
 1. Check `sw_vers`, `xcodebuild -version`, `xcode-select -p`, `xcrun simctl list runtimes` and `xcrun simctl list devices available`. See [Duo setup](duo.md).
-2. Check all worktrees and the remote heads. The iPad, provider and performance branches are integrated through 68cf901, c5ca93b and 5e609cc respectively. Initial simulator CI command is in [the working guide](../../AGENTS.md). Use the shared MagnifiCalPhoneDebug scheme with `-parallel-testing-enabled NO test` and a disposable simulator.
+2. Check all worktrees and the remote heads. The iPad, provider and performance branches are integrated through 68cf901, 83e6b36 and 5e609cc respectively. Initial simulator CI command is in [the working guide](../../AGENTS.md). Use the shared MagnifiCalPhoneDebug scheme with `-parallel-testing-enabled NO test` and a disposable simulator.
 3. Subscription copies are optional for existing EventKit and iCalendar sources. Verify exported invitations in independent clients, then run signed-device convergence tests when authorized. Use only synthetic fixtures and a fake mail transport while developing.
 4. Simulator cloud access is opt-in with `CC_SIMULATOR_CLOUD=1` and an entitled build. Demo mode always disables sync. Review CloudKit schema in development and validate convergence and visual frame pacing on real devices before distribution.
