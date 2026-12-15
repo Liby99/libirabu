@@ -311,38 +311,61 @@ extension CalendarEngine {
         var badgeMap: [String: EventBadges] = [:]
         let hiddenT = Self.hiddenTagKeys // View ▸ Filter by Tags (applies to sources → ghosts follow)
 
-        for b in items.bands where b.year == year {
-            if baseHidden(occDate(YMD(b.year, b.month, b.startDay)), repeatOf(b.id)) {
-                continue
+        // Keep the store and sync representation as one inclusive date span.
+        // The display cache owns only the part inside its year. A January
+        // continuation retains the December occurrence's edit/delete identity.
+        let yearLength = Self.daysInYear(year)
+        let jan1 = DeadlineTZ.instant(year, 0, 1, 0)
+        func visibleSpan(_ start: YMD, days: Int) -> (month: Int, day: Int, length: Int, segment: Int)? {
+            guard days > 0, start.year <= year else { return nil }
+            if start.year == year {
+                let available = yearLength - Self.yearDay(year, start.month, start.day) + 1
+                return (start.month, start.day, min(available, days), 0)
             }
-            guard tagVisible(b.id, hiddenT) else { continue }
-            out.append(b)
-            badgeMap[b.id] = badges(b.id, recurrent: repeatOf(b.id) != nil, promoted: false)
+            guard days > 1, year - start.year <= 1 + (days - 2) / 365 else { return nil }
+            let through = Self.yearDay(start.year, start.month, start.day) + days - 1
+            guard through > Self.daysInYear(start.year) else { return nil }
+            let original = DeadlineTZ.instant(start.year, start.month, start.day, 0)
+            let remaining = days - Int(jan1.timeIntervalSince(original) / 86400)
+            guard remaining > 0 else { return nil }
+            return (0, 1, min(remaining, yearLength), (year - start.year) * 12 - start.month)
         }
-        for b in items.bands {
+
+        for b in items.bands where b.year <= year {
+            let date = YMD(b.year, b.month, b.startDay)
+            guard let visible = visibleSpan(date, days: b.endDay - b.startDay + 1),
+                  !baseHidden(occDate(date), repeatOf(b.id)), tagVisible(b.id, hiddenT) else { continue }
+            var piece = b
+            if visible.segment > 0 {
+                piece.id = occKey(b.id, date) + SEGMENT_MARKER + String(visible.segment)
+                piece.year = year
+                piece.month = 0
+                piece.startDay = 1
+            }
+            piece.endDay = visible.day + visible.length - 1
+            out.append(piece)
+            badgeMap[piece.id] = badges(b.id, recurrent: repeatOf(b.id) != nil, promoted: false)
+        }
+        for b in items.bands where b.year <= year {
             guard let r = repeatOf(b.id), tagVisible(b.id, hiddenT) else { continue }
-            let total = b.endDay - b.startDay + 1 // inclusive number of days the band covers
-            for o in occurrenceDates(YMD(b.year, b.month, b.startDay), r, year) {
-                // A shifted occurrence can run past the end of its start month — render one bar PER month
-                // it spans (Jan 30–Feb 2 → a Jan 30–31 bar AND a Feb 1–2 bar) instead of clamping it flat
-                // at the boundary. All segments share the occurrence's start-date key; tail segments get a
-                // distinct box id via SEGMENT_MARKER (ignored by sourceId, stripped by occurrenceKey).
-                let key = occKey(b.id, o)
-                var y = year, m = o.month, d = o.day, left = total, seg = 0
-                while left > 0, y == year { // stop at the year edge (this cache is year-scoped)
-                    let dim = daysInMonth(y, m)
-                    let daysHere = min(left, dim - d + 1)
-                    let segId = seg == 0 ? key : "\(key)\(SEGMENT_MARKER)\(seg)"
-                    out.append(BandEvent(id: segId, year: year, month: m, track: b.track,
-                                         startDay: d, endDay: d + daysHere - 1, title: b.title, color: b.color))
-                    badgeMap[segId] = badges(b.id, recurrent: true, promoted: false)
-                    left -= daysHere
-                    if m == 11 {
-                        m = 0; y += 1
-                    } else {
-                        m += 1
+            let total = b.endDay - b.startDay + 1
+            guard total > 0 else { continue }
+            let lookback = total > 1 ? 1 + (total - 2) / 365 : 0
+            let base = YMD(b.year, b.month, b.startDay)
+            for originYear in max(b.year, year - lookback) ... year {
+                for occurrence in occurrenceDates(base, r, originYear) {
+                    guard let visible = visibleSpan(occurrence, days: total) else { continue }
+                    let key = occKey(b.id, occurrence)
+                    var m = visible.month, d = visible.day, left = visible.length, seg = visible.segment
+                    while left > 0, m < 12 {
+                        let daysHere = min(left, daysInMonth(year, m) - d + 1)
+                        let segId = seg == 0 ? key : "\(key)\(SEGMENT_MARKER)\(seg)"
+                        out.append(BandEvent(id: segId, year: year, month: m, track: b.track,
+                                             startDay: d, endDay: d + daysHere - 1, title: b.title, color: b.color))
+                        badgeMap[segId] = badges(b.id, recurrent: true, promoted: false)
+                        left -= daysHere
+                        m += 1; d = 1; seg += 1
                     }
-                    d = 1; seg += 1
                 }
             }
         }

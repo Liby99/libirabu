@@ -206,11 +206,13 @@ struct PhoneEventSheet: View {
             d.time = fmtHourRange(e.startHour, e.endHour)
             d.anchorLabel = anchorRangeLabel(e, mainTz: engine.mainTz)
         } else if let b = engine.viewBands().first(where: { $0.id == boxId }) {
-            d.kind = b.startDay == b.endDay ? "All-day" : "Multi-day"
+            let range = engine.bandOccurrenceRange(boxId)
+            let start = range?.start ?? YMD(b.year, b.month, b.startDay)
+            let end = range?.end ?? engine.bandEndYMD(b)
+            d.kind = start == end ? "All-day" : "Multi-day"
             d.title = b.title; d.color = b.color
-            d.when = b.startDay == b.endDay
-                ? fullDate(b.year, b.month, b.startDay)
-                : fullDate(b.year, b.month, b.startDay) + " – " + fullDate(b.year, b.month, b.endDay)
+            d.when = fullDate(start.year, start.month, start.day)
+            if start != end { d.when += " – " + fullDate(end.year, end.month, end.day) }
         } else if let dl = engine.viewDeadlines().first(where: { $0.id == boxId }) {
             d.kind = "Deadline"
             d.title = dl.title; d.color = dl.color
