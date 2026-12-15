@@ -141,6 +141,10 @@ public struct ProviderCalendarsView: View {
                         "Events refresh when a connected device opens MagnifiCal or requests an update.")
                 }
             }
+            if !CalendarEngine.isDemoMode,
+               (engine.syncMonitor.cloudEnabled && engine.cloudAccountScope != nil) || !engine.subscriptionCopies.isEmpty {
+                SubscriptionCopiesSection(engine: engine)
+            }
         }
         .formStyle(.grouped)
         .disabled(session.isBusy)

@@ -125,6 +125,18 @@ public enum ICSImport {
         }
     }
 
+    /// Reject login pages and truncated responses before replacing a good
+    /// subscription with an apparently empty or partial calendar.
+    static func completeFeed(_ text: String) -> Bool {
+        let lines = unfold(text).filter { !$0.isEmpty }.map { $0.uppercased() }
+        guard lines.first?.trimmingCharacters(in: CharacterSet(charactersIn: "\u{feff}")) == "BEGIN:VCALENDAR",
+              lines.last == "END:VCALENDAR" else { return false }
+        let count = lines.lazy.filter { $0 == "BEGIN:VEVENT" }.count
+        guard count == lines.lazy.filter({ $0 == "END:VEVENT" }).count else { return false }
+        let events = vevents(in: text)
+        return events.count == count && events.allSatisfy { $0.start != nil || $0.status == "CANCELLED" }
+    }
+
     private static func vevents(in text: String) -> [VEvent] {
         let lines = unfold(text)
         // The file's own VTIMEZONE definitions — the resolver of last resort for TZIDs that are

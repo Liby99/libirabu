@@ -267,6 +267,7 @@ public final class CalendarEngine {
     /// Feed key ("gcal-<key>-…" id prefix) → the subscribed feed URL, recorded at import time —
     /// resolves an imported box back to its feed for provenance labels + Edit-original links.
     var icsFeedByKey: [String: String] = [:]
+    var icsFetchID = UUID()
     public var trackEditing = false // an inline track-name field is open (freezes scroll)
     public let chrome = CalendarChrome() // breadcrumb state for the toolbar
 
