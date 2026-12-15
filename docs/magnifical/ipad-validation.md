@@ -2,7 +2,7 @@
 
 The calendar uses its own pane width after system insets and the dashboard. With a 44 pt gutter, widths below 524 pt show three days, 524–715 pt show five and 716 pt or wider show seven. A complete week includes neighboring dates where necessary. Three- and five-day views stop at the first and last day of the focused month. At 1024 and 1032 pt, an undocked year or month fits all 31 columns. Opening the dashboard should restore the previously focused dates.
 
-At least 820 pt of available width and a regular vertical size class allow a 380–420 pt trailing dashboard, leaving at least 440 pt for the calendar. Smaller windows use the system sheet. Preserve the selected tab and scope in both directions. A long title moves the tabs onto a separate row. Editing a note keeps its presenting window or sheet alive until the editor closes.
+At least 820 pt of available width and a regular vertical size class allow a 380–420 pt trailing dashboard, leaving at least 440 pt for the calendar. Smaller windows use the system sheet. Preserve the selected tab and scope in both directions. A long title moves the tabs onto a separate row. At accessibility text sizes, the sheet opens at full height with a Close dashboard button to leave space below the wrapped heading. Editing a note keeps its presenting window or sheet alive until the editor closes.
 
 ## How to reproduce
 
@@ -16,15 +16,20 @@ xcodebuild -jobs 2 -project native/MagnifiCalApp/MagnifiCalApp.xcodeproj \
   -only-testing:MobileUITests/TabletLayoutTests CODE_SIGNING_ALLOWED=NO test
 ```
 
-The dashboard test goes from portrait to landscape left, back to portrait and then to landscape right. It checks that the dashboard and calendar occupy separate bounds, the tabs remain tappable, the selected tab and scope survive, and the calendar regains its full width. Every docked toolbar action must stay in the calendar pane with at least a 44 × 44 pt target. The expanded suite adds five checks.
+The dashboard test goes from portrait to landscape left, back to portrait and then to landscape right. It checks that the dashboard and calendar occupy separate bounds, the tabs remain tappable, the selected tab and scope survive, and the calendar regains its full width. Every docked toolbar action must stay in the calendar pane with at least a 44 × 44 pt target. The expanded suite adds eight checks.
 
 - Type into the focused new-entry title and verify its exact text after each rotation before discarding it.
 - Rotate a note draft, save and reopen it, edit again and rotate in the other direction.
 - With the dashboard open in portrait, use the calendar toolbar to start and cancel a new event. Verify that the same dashboard tab and scope return.
 - Open the dashboard with ⌘J. Keep editing a note, then discard and reopen it. Confirm that ⌘N opens a new event and ⌘J closes the dashboard after the editors dismiss.
-- Zoom from year to day, rotate, dock the dashboard, page a day, scroll vertically and pinch back to week.
+- Zoom from year to day, rotate, dock the dashboard, page a day, scroll vertically and pinch back to week. On the 11-inch Pro one contact lands inside the year button, so the recognizer needs to see both the toolbar and the adjacent calendar.
+- At the default, XXXL and largest accessibility text sizes, measure the heading, calendar controls, tabs and note action. Check that text grows, buttons stay inside their panes and the tabs never overlap the heading.
+- At the largest text size, retain the selected day across rotation and cancelling a search. Type into a note, check that Save and Cancel clear the keyboard, save and reopen the exact draft.
+- On the 834 × 1210 pt Pro in windowed mode, start a note at maximum text size, drag the bottom corner to a 375 pt window, check that To-do and Attach have separate rows and save. Check the active date, close the sheet and verify the five toolbar targets. The test restores full screen, confirms the same date in the dock and resets to portrait. Other screen sizes skip this specific corner gesture.
 
 For a separate invitation check, use `-only-testing:MobileUITests/CalendarFlowTests/testInvitationReviewAndExport` with the same command. Confirm that the custom message appears, sending is unavailable and the two Files sheets propose `invite.ics` and `invitation.eml`. Files can hide the extensions. Dismiss both without saving.
+
+The text-size tests set the app launch argument `-UIPreferredContentSizeCategoryName` for each launch. No simulator preferences need to change.
 
 For a freeform window check on iPadOS 26, open the dashboard in landscape. Drag the bottom corner to narrow the window below 820 pt and expand it again. Check for one dashboard at a time, intact keyboard focus and drafts, a readable status area, and a calendar that retains the same day and hour. Exercise both directions while the note editor is open.
 
@@ -35,7 +40,7 @@ Xcode 26.6 with simulator runtime 26.5 (23F77) offers 34 iPad device types acros
 | Points | Simulator tested directly | Checks passed | Other profiles represented by this size |
 | --- | --- | --- | --- |
 | 1032 × 1376 | Pro 13-inch M5, 12 GB | Original four tests | Pro 13-inch M5 16 GB and both M4 configurations |
-| 834 × 1210 | Pro 11-inch M5, 12 GB | Original four tests, keyboard shortcuts, freeform note resize, dashboard to editor and invitation pickers | Pro 11-inch M5 16 GB and both M4 configurations |
+| 834 × 1210 | Pro 11-inch M5, 12 GB | Original four tests, keyboard shortcuts, freeform note resize, dashboard to editor, invitation pickers and Dynamic Type | Pro 11-inch M5 16 GB and both M4 configurations |
 | 834 × 1194 | Pro 11-inch 4th generation, 8 GB | Dashboard | Pro 11-inch 4th generation 16 GB and generations 1–3 |
 | 1024 × 1366 | Air 13-inch M4 | Dashboard | Air 13-inch M2 and M3, Pro 12.9-inch generations 3–5 and both 6th generation configurations |
 | 834 × 1112 | Air 10.5-inch 3rd generation | Dashboard | None |
@@ -63,5 +68,23 @@ The first note test checked only the appended words. A screenshot showed they co
 The 11-inch M5 Pro passed the updated dashboard toolbar and shortcut tests. Its portrait dashboard returned to the same tab after opening and cancelling a new event. A separate extended note check displayed the exact edited text on the dashboard but was stopped during another XCTest animation wait after the second save.
 
 At `ffb004f`, the 11-inch Pro passed the shared invitation review and export test. The iPhone gesture had left the two-column Files picker open, so the second capture could show the same calendar file. The iPad test now verifies each filename and uses the picker’s own close control. Both pickers opened from a tag folder without a Save button. The filenames were `invite` and `invitation` with extensions hidden. Review became interactive after each dismissal. Both pickers were dismissed without saving. No invitations were sent.
+
+### Dynamic Type and resizable windows
+
+On the 11-inch M5 Pro, a portrait measurement before the change (`461534f`) found a 79.5 × 16 pt year menu and a 143.5 × 23 pt December 2026 heading at every text size. An instrumented run of the revised layout measured the following accessibility frames. The largest heading wraps across two lines.
+
+| System text size | Year menu in pt | Month heading in pt |
+| --- | --- | --- |
+| Default | 79.5 × 44 | 143.5 × 23 |
+| XXXL | 98.5 × 44 | 185.5 × 30 |
+| Accessibility XXXL | 108 × 45 | 260 × 128 |
+
+At maximum text size, a live window drag from 1210 × 834 to 375 × 764.5 and then 375 × 623 preserved the selected day and unsaved note. The To-do and Attach labels originally broke mid-word. They now occupy separate 221.5 × 63.5 and 224.5 × 65.5 pt rows. Saving returned to the same date and Note tab. Reopening showed the exact draft. Closing the dashboard exposed five 44 × 44 pt toolbar targets. Widening to 862 × 679 restored the dock with the same date.
+
+A larger year button initially intercepted one finger of a pinch that began over the toolbar. The same pinch failed with the new button and passed on the baseline. Moving pinch recognition to the shared calendar pane lets a gesture begin on the toolbar and continue on the grid. Single taps stay with their own controls.
+
+The app in `30c67ac` passed the three new text-size tests on the 11-inch Pro. The default portrait dashboard matched all 3,929,808 pixels in the original screenshot below the top 32 pt occupied by the status area. The day stayed selected through landscape rotation and cancelling a search. Save and Cancel remained visible above the software keyboard. A note saved at the largest text size reopened with its exact contents. All 463 Swift package tests passed in an isolated store.
+
+The original window test restored the full frame just before rotating, but iPadOS sometimes reopened the 375 pt window on the next landscape launch. Closing the sheet, maximizing and verifying the dock before rotation fixed the test isolation issue. The revised window test and the following landscape day, paging and pinch test passed in a single run. The remaining iPad sizes retain their earlier coverage in the table above.
 
 Use the [validation matrix](validation.md) for physical keyboard and pointer behavior, sustained presentation rates on hardware and signed CloudKit sync. These simulator checks cover layout, gestures, local editing and the invitation review and export interface.

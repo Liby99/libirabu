@@ -139,15 +139,23 @@
             // geometry. No simulator settings or application layout overrides.
             try XCTSkipUnless(app.frame.size == CGSize(width: 834, height: 1210),
                               "Requires the 11-inch M4 or M5 iPad Pro simulator")
-            rotate(.landscapeLeft)
-            let full = app.frame
+            let full = CGRect(x: 0, y: 0, width: 1210, height: 834)
             let window = app.windows.firstMatch
+            func maximize() {
+                window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.017)).doubleTap()
+                XCTAssertTrue(app.wait(for: \.frame, toEqual: full, timeout: 5))
+            }
+
+            // iPadOS can remember a different window size for each orientation.
+            XCUIDevice.shared.orientation = .landscapeLeft
+            if !app.wait(for: \.frame, toEqual: full, timeout: 3) {
+                maximize()
+            }
             defer {
                 if app.frame != full {
-                    window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.017)).doubleTap()
-                    XCTAssertTrue(app.wait(for: \.frame, toEqual: full, timeout: 5))
+                    maximize()
                 }
-                XCUIDevice.shared.orientation = .portrait
+                rotate(.portrait)
             }
 
             app.buttons["today"].tap()
@@ -194,6 +202,14 @@
             XCTAssertTrue(heading.waitForNonExistence(timeout: 5))
             checkTarget(app.buttons["calendar.back"], in: window.frame)
             checkToolbar(in: window)
+
+            // A large sheet can cover the window controls. Expand the calendar
+            // first, then confirm the dashboard docks before restoring portrait.
+            maximize()
+            app.buttons["dashboard"].tap()
+            XCTAssertTrue(app.otherElements["dashboard.dock"].waitForExistence(timeout: 5))
+            XCTAssertTrue(heading.waitForExistence(timeout: 5))
+            XCTAssertEqual(heading.label, date)
         }
 
         func testRotationAndDashboard() throws {
