@@ -415,6 +415,15 @@
             capture("January month")
             drag(forward: false, vertical: true)
             expect("December")
+            app.buttons["2026"].firstMatch.tap()
+            let year = app.buttons["calendar.year"].firstMatch
+            XCTAssertTrue(year.wait(for: \.label, toEqual: "Year 2026", timeout: 5))
+            drag(forward: true, vertical: true)
+            XCTAssertTrue(year.wait(for: \.label, toEqual: "Year 2027", timeout: 5))
+            capture("January year")
+            drag(forward: false, vertical: true)
+            XCTAssertTrue(year.wait(for: \.label, toEqual: "Year 2026", timeout: 5))
+            capture("December year")
         }
 
         func testPhoneRotationPreservesDraftAndControls() throws {

@@ -140,7 +140,7 @@ private struct PhoneYearDriver: View {
             topInset = v
         }
         .onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y + $0.contentInsets.top }) { _, y in
-            guard engine.viewport == vp else { return } // retired driver after a resize
+            guard engine.viewport == vp, !engine.isFlipping else { return }
             if let target = pendingRestore {
                 if abs(y - target) < 1 {
                     pendingRestore = nil // restore landed → mirror live
@@ -156,14 +156,16 @@ private struct PhoneYearDriver: View {
             }
             engine.setYearScroll(y)
         }
-        // NOTE: no begin/endYearScrollGesture here — those arm the overscroll year FLIP,
-        // which is disabled on the phone for now (edge pulls just rubber-band back).
-        .onScrollPhaseChange { _, new in
-            // An actual DRAG makes the user's offset truth. (Not .tracking — a mere touch-down
-            // grazing a freshly-mounted strip must not bless a restore that hasn't landed yet.)
+        .onScrollPhaseChange { old, new in
+            // Only a drag that begins at the edge can change the year. A tap
+            // or a fling from the middle must leave the current year intact.
+            guard engine.viewport == vp, !engine.isFlipping else { return }
             if new == .interacting {
                 pin.cancel()
                 pendingRestore = nil
+                engine.beginYearScrollGesture()
+            } else if old == .interacting {
+                engine.endYearScrollGesture()
             }
         }
         .onAppear {

@@ -32,6 +32,7 @@ each release.
 - See the Git revision of a development build in Account on Mac or Calendars and sync on iPhone and iPad. Try a fresh sample calendar with the Mac preview script.
 - MagnifiCal on Apple Watch opens on a dark daily timeline. Turn the Digital Crown to zoom between year, month, week and day, and swipe to move through the calendar received from your iPhone.
 - If a calendar is removed elsewhere while this device has pending edits, find its saved copy in Account on Mac or Calendars and sync on mobile. Restore under a new name or discard the local copy.
+- On iPhone Duo, open an event beside the calendar in book mode or below it in tabletop mode. The date, selection and unfinished edits follow you between displays.
 
 ### Fixed
 - A tap on a dashboard task can be undone. If a synced edit moves a different task into its place, the dashboard refreshes without checking the wrong line.
@@ -76,6 +77,8 @@ each release.
 - Checking a task on a busy dashboard now updates only the affected notes and projects.
 - Open MagnifiCal Preview directly from Finder or use `scripts/preview-mac.sh --open`. The preview keeps its own preferences and always starts with a fresh sample calendar.
 - Toggling a task in a large dashboard updates the affected note and project rows immediately, with less work on the main thread.
+- On iPhone and iPad, pull past the last day, week or month to continue into the next one. Pull the other way to go back across the same boundary.
+- Short calendars in landscape and tabletop mode show more of the day while keeping all four all-day rows.
 
 ## [0.6.0] — 2026-10-15
 
