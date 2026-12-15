@@ -117,22 +117,29 @@
             rotate(.portrait)
             capture("Note-in-portrait")
             XCTAssertTrue(field.waitForExistence(timeout: 4))
-            XCTAssertTrue(String(describing: field.value).contains(text))
+            XCTAssertEqual(field.value as? String, text)
             save.tap()
 
             XCTAssertTrue(edit.waitForExistence(timeout: 5))
             edit.tap()
             XCTAssertTrue(field.waitForExistence(timeout: 4))
-            XCTAssertTrue(String(describing: field.value).contains(text))
-            field.tap()
-            field.typeText(" on the table")
+            XCTAssertEqual(field.value as? String, text)
+            // Tap the end of the first line. The center of the field can be below all text.
+            field.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.1)).tap()
+            let suffix = " on the table"
+            field.typeText(suffix)
+            XCTAssertEqual(field.value as? String, text + suffix)
             rotate(.landscapeRight)
             capture("Note-in-landscape")
             XCTAssertTrue(field.waitForExistence(timeout: 4))
-            XCTAssertTrue(String(describing: field.value).contains("on the table"))
+            XCTAssertEqual(field.value as? String, text + suffix)
             save.tap()
             XCTAssertTrue(app.otherElements["dashboard.dock"].waitForExistence(timeout: 5))
             XCTAssertTrue(note.isSelected)
+            edit.tap()
+            XCTAssertTrue(field.waitForExistence(timeout: 4))
+            XCTAssertEqual(field.value as? String, text + suffix)
+            app.buttons["Cancel"].tap()
         }
 
         func testEntryDraftSurvivesRotationWithDashboardOpen() throws {
@@ -161,6 +168,30 @@
             app.buttons["Cancel"].tap()
             app.buttons["Discard changes"].tap()
             XCTAssertTrue(app.otherElements["dashboard.dock"].waitForExistence(timeout: 5))
+        }
+
+        func testPortraitDashboardReturnsAfterEntryDismissal() throws {
+            try launch("empty")
+            app.buttons["dashboard"].tap()
+            let note = app.buttons["NOTE"]
+            XCTAssertTrue(note.waitForExistence(timeout: 5))
+            note.tap()
+            let scope = app.staticTexts["dashboard.title"].label
+            let dock = app.otherElements["dashboard.dock"]
+            let wasDocked = dock.exists
+
+            // A medium iPad sheet leaves the calendar toolbar visible and interactive.
+            let newEvent = app.buttons["new-event"]
+            XCTAssertTrue(newEvent.isHittable)
+            newEvent.tap()
+            let title = app.descendants(matching: .any)["entry-title"].firstMatch
+            XCTAssertTrue(title.waitForExistence(timeout: 5))
+            app.buttons["Cancel"].tap()
+            XCTAssertTrue(title.waitForNonExistence(timeout: 5))
+            XCTAssertTrue(note.waitForExistence(timeout: 5))
+            XCTAssertTrue(note.isSelected)
+            XCTAssertEqual(app.staticTexts["dashboard.title"].label, scope)
+            XCTAssertEqual(dock.exists, wasDocked)
         }
 
         func testDashboardRestoresShortcutsAfterDiscard() throws {
