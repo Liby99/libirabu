@@ -56,6 +56,7 @@ each release.
 - Pending item edits and deletions survive a restart, a calendar switch or an incoming iCloud update during a save. Undo retains other devices’ changes.
 - Large incoming calendar batches merge by ID in one pass, with duplicate changes applied once.
 - Today’s column stays visible on phone launch even in the middle of a month.
+- Clicking the “now” marker centers the time shown on your calendar, even when the Mac is in a different time zone.
 
 ### Improved
 - Returning to the app on iPhone or iPad no longer scans every calendar or writes a diagnostic report to Files.
