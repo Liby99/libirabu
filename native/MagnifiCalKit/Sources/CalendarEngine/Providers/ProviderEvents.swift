@@ -202,8 +202,9 @@ extension ProviderClient {
 
     /// Check current rights even for inserts. For mutations also reread the exact
     /// occurrence, then precondition the write on the version shown to the user.
+    @discardableResult
     func save(_ draft: ProviderEventDraft, in calendar: ProviderCalendar, deleting: Bool = false,
-              authorizeWrite: @Sendable () async throws -> Void = {}) async throws {
+              authorizeWrite: @Sendable () async throws -> Void = {}) async throws -> ProviderWriteReceipt {
         guard calendar.canEdit else { throw ProviderFailure.readOnly }
         guard deleting ? draft.original != nil : draft.validationMessage == nil
         else { throw ProviderFailure.invalidEvent }
@@ -219,23 +220,43 @@ extension ProviderClient {
             let current = try await request(url(path))
             guard current["id"] as? String == original.sourceID,
                   current[google ? "etag" : "@odata.etag"] as? String == version,
-                  current["status"] as? String != "cancelled", current["isCancelled"] as? Bool != true else {
+                  current["@removed"] == nil, current["status"] as? String != "cancelled",
+                  current["isCancelled"] as? Bool != true else {
                 throw ProviderFailure.conflict
             }
             let remote = try occurrence(current, calendar: calendar, sourceID: original.sourceID)
-            guard remote.row.id == original.row.id else { throw ProviderFailure.conflict }
             _ = try remote.requireMutable(in: updated)
+            guard remote.row == original.row, remote.recurring == original.recurring else {
+                throw ProviderFailure.conflict
+            }
         }
         try await authorizeWrite()
-        if deleting {
+        if deleting, let original = draft.original {
             _ = try await request(url(path), method: "DELETE", version: version)
-            return
+            return ProviderWriteReceipt(sourceID: original.sourceID, version: nil, draft: draft, deleting: true)
         }
         let body = fields(for: draft)
-        guard !body.isEmpty else { return }
+        if body.isEmpty, let original = draft.original {
+            return ProviderWriteReceipt(sourceID: original.sourceID, version: version, draft: draft, deleting: false)
+        }
         let method = draft.original == nil ? "POST" : "PATCH"
         let response = try await request(url(path), method: method, body: body, version: version)
-        guard response["id"] as? String != nil else { throw ProviderFailure.uncertain }
+        guard let id = response["id"] as? String, !id.isEmpty, response["@removed"] == nil,
+              response["status"] as? String != "cancelled", response["isCancelled"] as? Bool != true else {
+            throw ProviderFailure.uncertain
+        }
+        if let expected = body["id"] as? String, expected != id {
+            throw ProviderFailure.uncertain
+        }
+        if let original = draft.original, id != original.sourceID {
+            // Graph can replace a recurring slot with an exception having a new ID.
+            guard original.recurring,
+                  (try? occurrenceID(response, calendarID: calendar.id, sourceID: id)) == original.row.id else {
+                throw ProviderFailure.uncertain
+            }
+        }
+        return ProviderWriteReceipt(sourceID: id, version: response[google ? "etag" : "@odata.etag"] as? String,
+                                    draft: draft, deleting: false)
     }
 
     private func fields(for draft: ProviderEventDraft) -> Object {

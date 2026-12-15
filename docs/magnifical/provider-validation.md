@@ -30,6 +30,7 @@ Use approved disposable accounts with empty test calendars. These checks involve
 7. Sign out of the provider on Mac. Display copies remain visible on all devices. Explicitly remove the display copy, check the removal propagates and verify that another authorized device does not resurrect it by refreshing. Confirm that deliberate re-selection works after a complete fetch.
 8. Switch MagnifiCal calendars and Apple Accounts while a refresh is active. The old response and grant must stay isolated. Check the signed-out, resolving and wrong-account messages and restore the original account.
 9. While viewing a year outside the initial range, connect each provider and verify that the downloaded events also cover today. Choose **Refresh by year…** on a read-only calendar. Check the full preview, choose a year well before the current coverage, then a year after it. Confirm a known event in the intervening years and verify that an instance moved into the new year appears only once. Repeat offline and interrupt the second page. The previous dates must remain on both devices. Then reconnect and retry the chosen year.
+10. On iPhone and iPad, edit the second day of an event that crosses midnight on New Year’s Eve. Move it into a different year and save. Both sheets should close and the original event should be selected on its new date. Repeat for an ordinary local event. Cancel should return to the detail sheet, and deleting should clear the selection.
 
 ## Import identifier cost
 
