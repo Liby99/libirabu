@@ -81,6 +81,11 @@ targets:
       properties:
         CFBundleDisplayName: MagnifiCal
         UILaunchScreen: {}
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         CADisableMinimumFrameDurationOnPhone: true
@@ -113,6 +118,21 @@ targets:
         # (same Debug/Release split as the macOS target above).
         Release:
           CODE_SIGN_ENTITLEMENTS: CalendarApp-iOS-Release.entitlements
+
+  MobileUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: MobileUITests
+    dependencies:
+      - target: CalendarPhone
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.magnifical.calendar.MobileUITests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: CalendarPhone
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTED_PLATFORMS: iphonesimulator
 
 # Explicit SHARED schemes for the macOS app (CalendarApp target, product "MagnifiCal"). Declared here so
 # they live in xcshareddata (version-controlled + surviving `xcodegen generate`) instead of the
@@ -157,6 +177,8 @@ schemes:
       config: Debug
     test:
       config: Debug
+      targets:
+        - MobileUITests
     profile:
       config: Debug
     analyze:

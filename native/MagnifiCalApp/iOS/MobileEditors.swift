@@ -100,7 +100,7 @@ struct MobileEntryEditor: View {
                     focus = true
                 }
             }
-            .confirmationDialog("Discard this draft?", isPresented: $discarding, titleVisibility: .visible) {
+            .alert("Discard this draft?", isPresented: $discarding) {
                 Button("Discard changes", role: .destructive) { dismiss() }
                 Button("Keep editing", role: .cancel) {}
             }
@@ -375,7 +375,7 @@ struct MobileNoteEditor: View {
                     .accessibilityIdentifier("note-save")
                 }
             }
-            .confirmationDialog("Discard this note?", isPresented: $discarding, titleVisibility: .visible) {
+            .alert("Discard this note?", isPresented: $discarding) {
                 Button("Discard changes", role: .destructive) { dismiss() }
                 Button("Keep editing", role: .cancel) {}
             }
