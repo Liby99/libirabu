@@ -40,6 +40,7 @@ struct DisplayCaches {
         noteGen &+= 1
         lastNoteWrite = (noteGen, change)
     }
+
     /// Bumped when the deadline-label sides must re-solve.
     var deadlineGen = 0
     /// Keyed by display year, NOT a single slot: week/day view in Jan (Dec) reads the focus year AND

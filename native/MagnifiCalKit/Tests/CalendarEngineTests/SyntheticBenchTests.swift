@@ -9,7 +9,11 @@ final class SyntheticBenchTests: XCTestCase {
             let saved = ProcessInfo.processInfo.environment
             defer {
                 for key in ["CC_DEMO", "CC_DEMO_DATADIR"] {
-                    if let value = saved[key] { setenv(key, value, 1) } else { unsetenv(key) }
+                    if let value = saved[key] {
+                        setenv(key, value, 1)
+                    } else {
+                        unsetenv(key)
+                    }
                 }
             }
             let first = try BenchStaging.prepareMacPreview()

@@ -258,7 +258,9 @@ public func weekSundayIso(_ year: Int, _ focus: Int, _ startDOM: Int) -> String 
 
 extension Viewport {
     /// First day offset in the one-day transition between two weekly notes.
-    fileprivate var weekTurnAnchor: CGFloat { 7 - (weekDaysVisible + 1) / 2 }
+    fileprivate var weekTurnAnchor: CGFloat {
+        7 - (weekDaysVisible + 1) / 2
+    }
 
     public func visibleWeekIndex(_ week: CGFloat) -> Int {
         let base = floor(week)

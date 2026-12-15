@@ -11,6 +11,7 @@ public struct Breadcrumb: View {
     public enum Labels {
         case automatic, full, numericDay
     }
+
     let engine: CalendarEngine
     private let labels: Labels
     private var chrome: CalendarChrome {

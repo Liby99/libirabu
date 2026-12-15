@@ -253,6 +253,7 @@ public final class CalendarEngine {
     public internal(set) var items = CalendarItems() {
         didSet { itemMutation &+= 1 }
     }
+
     /// Count raw writes as well as committed edits. A compound update can
     /// modify items several times before advancing the display generation.
     private(set) var itemMutation = 0
