@@ -21,6 +21,7 @@ import Observation
     /// the menu shows "local only". Mirrors CloudSync.isEntitled without importing CloudKit here.
     public let cloudEnabled: Bool
     var account: CalendarAccount
+    var externalSnapshots: [ExternalCalendarSnapshot] = []
 
     private var ticker: Timer?
 
