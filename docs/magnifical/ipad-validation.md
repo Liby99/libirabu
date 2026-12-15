@@ -4,6 +4,18 @@ The calendar uses its own pane width after system insets and the dashboard. With
 
 At least 820 pt of available width and a regular vertical size class allow a 380–420 pt trailing dashboard, leaving at least 440 pt for the calendar. Smaller windows use the system sheet. Preserve the selected tab and scope in both directions. A long title moves the tabs onto a separate row. At accessibility text sizes, the sheet opens at full height with a Close dashboard button to leave space below the wrapped heading. Editing a note keeps its presenting window or sheet alive until the editor closes.
 
+## iPad Pro screenshots
+
+These native captures show the same synthetic calendar on the two M5 Pro simulators running iPadOS 27.3. Open an image for a closer view. The dashboard stays docked on the right in both orientations. In a 375 pt window it opens as a sheet.
+
+| 11-inch Pro | 13-inch Pro |
+| --- | --- |
+| [![11-inch landscape with docked to-do list](ipad-validation/11-landscape.png)](ipad-validation/11-landscape.png) | [![13-inch landscape with docked to-do list](ipad-validation/13-landscape.png)](ipad-validation/13-landscape.png) |
+| [![11-inch portrait with notes beside the calendar](ipad-validation/11-portrait.png)](ipad-validation/11-portrait.png) | [![13-inch portrait with notes beside the calendar](ipad-validation/13-portrait.png)](ipad-validation/13-portrait.png) |
+| [![Saved note in the 11-inch narrow dashboard](ipad-validation/11-window.png)](ipad-validation/11-window.png) | [![13-inch narrow note editor showing separate To-do and Attach rows](ipad-validation/13-window.png)](ipad-validation/13-window.png) |
+
+At maximum text size, create the note **Arrive by 10**, resize the editor and save. The lower right shows the draft and the lower left shows the saved note. Run both steps on each device. Confirm the day and reopen the note after expanding the window.
+
 ## How to reproduce
 
 Use a fresh, full-screen iPad simulator. Set `UDID` to its identifier and run these commands from the private checkout. The UI tests set `CC_DEMO=bench-idle` and use the synthetic `empty` and `display` fixtures. No accounts or signed devices are needed. Keep the screenshots in local result bundles.
@@ -25,7 +37,7 @@ The dashboard test goes from portrait to landscape left, back to portrait and th
 - Zoom from year to day, rotate, dock the dashboard, page a day, scroll vertically and pinch back to week. On the 11-inch Pro one contact lands inside the year button, so the recognizer needs to see both the toolbar and the adjacent calendar.
 - At the default, XXXL and largest accessibility text sizes, measure the heading, calendar controls, tabs and note action. Check that text grows, buttons stay inside their panes and the tabs never overlap the heading.
 - At the largest text size, retain the selected day across rotation and cancelling a search. Type into a note, check that Save and Cancel clear the keyboard, save and reopen the exact draft.
-- On the 834 × 1210 pt Pro in windowed mode, start a note at maximum text size, drag the bottom corner to a 375 pt window, check that To-do and Attach have separate rows and save. Check the active date, close the sheet and verify the five toolbar targets. The test restores full screen, confirms the same date in the dock and resets to portrait. Other screen sizes skip this specific corner gesture.
+- On the 11-inch (834 × 1210 pt) and 13-inch (1032 × 1376 pt) M4 or M5 Pro, start a note at the largest text size. Drag the window corner to 375 pt, check that To-do and Attach occupy separate rows, then save. Check the active date, close the sheet and verify the five toolbar targets. Restore full screen, check the day in the dock and reopen the note to compare the text. Return to portrait. Other screen sizes skip this specific corner gesture.
 
 For a separate invitation check, use `-only-testing:MobileUITests/CalendarFlowTests/testInvitationReviewAndExport` with the same command. Confirm that the custom message appears, sending is unavailable and the two Files sheets propose `invite.ics` and `invitation.eml`. Files can hide the extensions. Dismiss both without saving.
 
@@ -96,3 +108,16 @@ With Xcode 27.3 and iOS 26.5, the 13-inch M5 Pro passed five selected flows incl
 The older 11-inch test device sometimes restored the narrow landscape window after maximizing in portrait. The rotation check now restores and verifies the expected full screen while retaining the separate narrow window tests. One shortcut check failed there on both the new and earlier code. Tapping Today alone did not help. After a simulator shutdown and restart, the same ⌘J test passed on that original device as well. Physical keyboard and prolonged window-switching checks are still needed.
 
 After the native Duo changes at `f80f422`, the 13-inch M5 Pro passed six checks on 26.5 in one run. These covered New Year paging, an accessible day after search and note editing, event and note drafts through rotation, the dashboard and pinch zoom with day paging. The 11-inch M5 Pro then passed all nine tablet tests on 26.5 in one run. That included narrow-window reflow, text scaling, keyboard shortcuts after discarding, portrait dashboard restoration and both draft types.
+
+## Both Pro sizes in resizable windows · 15 December 2026
+
+On iPadOS 27.3 the public build at `b794bde` passed four selected checks per M5 Pro. The 11-inch run covered text scaling, shortcuts after discarding, portrait dashboard restoration and two-way rotation. The 13-inch run covered entry and note drafts, dashboard rotation, day paging and pinch zoom. Its extra narrow-window check initially skipped because the test expected the 11-inch screen.
+
+The expanded test takes the full screen size from the simulator and restores a previously narrowed window before starting. On iPadOS 27 the former title-bar double tap left the window narrow. The test opens the system window controls and uses Zoom. The iPadOS 26 branch keeps the double tap. Calendar layout code and system settings stayed unchanged.
+
+| M5 Pro | Narrow window in points | iPadOS 26.5 | iPadOS 27.3 |
+| --- | --- | --- | --- |
+| 11-inch | 375 × 764.5 | Passed | Passed |
+| 13-inch | 375 × 945.5 | Passed | Passed |
+
+The final four runs passed without skips. The tests checked the separate button rows, tap targets, active day and exact text after saving, expanding and reopening the note. The 13-inch simulator also recovered from a previous launch at 375 pt. These are synthetic simulator checks. Repeat with a physical keyboard and the owner's usual window arrangements on hardware.

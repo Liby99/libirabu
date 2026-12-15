@@ -35,7 +35,7 @@ On Mac, press **⌘, → Account** and check the small label in iCloud. On iPhon
 
 1. On Mac create a disposable calendar and a timed event called **Harbor 9**. Add a note. Let uploads finish. Open the same calendar on iPhone and iPad without creating it again. Check the event time and note. Relaunch once.
 2. On iPhone search for **Harbor 9**, edit the title and move it past midnight. Verify the date, end time and note on Mac and iPad. Delete the test event, undo, and check that it returns exactly once. Switch calendars and back.
-3. On iPad Pro open the dashboard. Resize the window and rotate with an unfinished edit. Expect the date, selection and draft to survive. Repeat on smaller screens when available.
+3. On iPad Pro open the dashboard and [compare the two sizes](ipad-validation.md#ipad-pro-screenshots). Resize the window and rotate with an unfinished edit. Expect the date, selection and draft to survive. Repeat on smaller screens when available.
 4. Compare **Compare devices** after pending uploads drain. Matching codes cover the saved data in the report. If they differ, note the first mismatching group, device, build, calendar and last successful fetch. A code alone cannot establish that a provider supplied every expected date.
 5. If a dedicated provider test account is configured, refresh a known range on Mac only. Leave that provider signed out on iPhone and iPad. Check for the same events after sync, then offline after relaunch. A display copy should be searchable, with provider edits unavailable until authorized. Never edit a personal calendar or send real invitations during these tests.
 
