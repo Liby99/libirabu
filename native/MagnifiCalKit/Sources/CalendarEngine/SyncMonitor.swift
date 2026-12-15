@@ -21,6 +21,15 @@ import Observation
     /// the menu shows "local only". Mirrors CloudSync.isEntitled without importing CloudKit here.
     public let cloudEnabled: Bool
     var account: CalendarAccount
+    public var accountMessage: String? {
+        switch account {
+        case .differentAccount: "Sync paused. Sign in to the original iCloud account to resume."
+        case .unavailable: "Couldn’t verify the iCloud account. Your edits are saved locally."
+        case .signedOut: "Signed out"
+        case .resolving: "Checking iCloud…"
+        case .connected, .localOnly: nil
+        }
+    }
     var externalSnapshots: [ExternalCalendarSnapshot] = []
     var removedExternalCalendars: [String: Date] = [:]
     @ObservationIgnored var resumingExternalCalendars = Set<String>()

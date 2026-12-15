@@ -151,15 +151,8 @@ final class CloudSync: NSObject, CKSyncEngineDelegate {
         guard !starting, syncEngine == nil, engine != nil else { return }
         starting = true
         defer { starting = false }
-        let status = await (try? container.accountStatus()) ?? .couldNotDetermine
-        guard status == .available else { // signed out → stay local, retry on account change
-            cloudLog
-                .error(
-                    "CloudSync[\(self.zoneID.zoneName, privacy: .public)] NOT starting: account status \(status.rawValue) (1=available)"
-                )
-            return
-        }
-        guard let engine else { return } // engine gone → nothing to sync
+        guard let engine, await engine.cloudSession.confirm(for: engine, container: container),
+              self.engine === engine, engine.cloud === self else { return }
         loadRecordCache()
 
         let savedState = loadState()
@@ -273,6 +266,7 @@ final class CloudSync: NSObject, CKSyncEngineDelegate {
                         "CloudSync[\(self?.zoneID.zoneName ?? "?", privacy: .public)] fetch FAILED: \(String(describing: error), privacy: .public)"
                     )
             }
+            guard self?.syncEngine === syncEngine else { return }
             if !readOnly {
                 do {
                     try await syncEngine.sendChanges()
@@ -335,7 +329,7 @@ final class CloudSync: NSObject, CKSyncEngineDelegate {
     func nextRecordZoneChangeBatch(
         _ context: CKSyncEngine.SendChangesContext, syncEngine: CKSyncEngine
     ) async -> CKSyncEngine.RecordZoneChangeBatch? {
-        if readOnly {
+        if readOnly || self.syncEngine !== syncEngine || engine?.cloudAccountScope == nil {
             return nil
         } // hard block: a read-only client sends NOTHING
         let scope = context.options.scope
@@ -436,9 +430,7 @@ final class CloudSync: NSObject, CKSyncEngineDelegate {
     private func handleAccountChange(_ e: CKSyncEngine.Event.AccountChange) {
         switch e.changeType {
         case .signOut, .switchAccounts:
-            // Another user's data must not linger; drop local sync state + record cache.
-            engine?.saveSyncState(nil)
-            knownRecords.removeAll(); saveRecordCache()
+            engine?.accountDidChange()
         case .signIn:
             break
         @unknown default:

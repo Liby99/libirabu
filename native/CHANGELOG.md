@@ -23,6 +23,7 @@ each release.
 - Edit dashboard notes, add attachments, search events, jump to dates, switch calendars and check sync status from the mobile toolbar.
 
 ### Fixed
+- If the signed-in iCloud account changes, sync pauses to protect local edits and device-only credentials. Signing back in to the original account resumes sync.
 - Pending item edits and deletions survive a restart, a calendar switch or an incoming iCloud update during a save. Undo retains other devices’ changes.
 - Large incoming calendar batches merge by ID in one pass, with duplicate changes applied once.
 - Today’s column stays visible on phone launch even in the middle of a month.

@@ -161,7 +161,7 @@ public extension CalendarEngine {
         let doomed = registry.activeId
         let fallback = recentCalendars.first?.id ?? list.first(where: { $0.id != doomed })!.id
         switchCalendar(to: fallback, persistCurrent: false) // stops the doomed calendar's item sync
-        CloudSync.deleteZone(calendarId: doomed) // purge its CloudKit zone (all its records)
+        if case .connected = syncMonitor.account, !cloudReadOnly { CloudSync.deleteZone(calendarId: doomed) }
         registrySync?.removeCalendar(doomed) // drop it from the synced calendar registry
         registry.remove(doomed) // registry entry + local directory
         calCountCache.removeValue(forKey: doomed)

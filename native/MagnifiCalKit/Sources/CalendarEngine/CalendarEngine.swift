@@ -504,6 +504,7 @@ public final class CalendarEngine {
     /// synced independently of which calendar is open) — see RegistrySync.
     var cloud: CloudSync?
     var registrySync: RegistrySync?
+    let cloudSession = CloudAccountSession()
     /// Observable "last synced" state for the Connectivity menu. Always present (shows "local only" in
     /// the unentitled dev build); CloudSync writes `markSynced()` on each successful round-trip.
     public let syncMonitor = SyncMonitor(cloudEnabled: CloudSync.isEntitled)

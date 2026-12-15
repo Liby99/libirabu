@@ -169,7 +169,8 @@ struct MobileCalendars: View {
     }
 
     private var statusLabel: String {
-        switch status {
+        if let message = engine.syncMonitor.accountMessage { return message }
+        return switch status {
         case nil: "Checking…"
         case .localOnly: "Local only"
         case .available: "Available"

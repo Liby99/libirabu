@@ -41,11 +41,8 @@ final class RegistrySync: NSObject, CKSyncEngineDelegate {
         guard !starting, syncEngine == nil else { return }
         starting = true
         defer { starting = false }
-        let status = await (try? container.accountStatus()) ?? .couldNotDetermine
-        guard status == .available, let engine else {
-            cloudLog.error("RegistrySync NOT starting: account status \(status.rawValue) (1=available)")
-            return
-        }
+        guard let engine, await engine.cloudSession.confirm(for: engine, container: container),
+              self.engine === engine, engine.registrySync === self else { return }
         loadRecordCache()
         let savedState = loadState()
         let config = CKSyncEngine.Configuration(
@@ -65,7 +62,7 @@ final class RegistrySync: NSObject, CKSyncEngineDelegate {
         cloudLog.notice("RegistrySync started (readOnly \(self.readOnly), freshState \(savedState == nil))")
         Task { [weak self] in
             do {
-                try await self?.syncEngine.fetchChanges()
+                try await self?.syncEngine?.fetchChanges()
                 cloudLog.notice("RegistrySync initial fetch ok")
             } catch {
                 cloudLog.error("RegistrySync initial fetch FAILED: \(String(describing: error), privacy: .public)")
@@ -98,17 +95,23 @@ final class RegistrySync: NSObject, CKSyncEngineDelegate {
         syncNow()
     }
 
+    func stop() {
+        engine = nil
+        syncEngine = nil
+    }
+
     func syncNow() {
         guard let syncEngine else {
             Task { [weak self] in await self?.start() }
             return
         }
-        Task { [readOnly] in
+        Task { [weak self, readOnly] in
             do {
                 try await syncEngine.fetchChanges()
             } catch {
                 cloudLog.error("RegistrySync fetch FAILED: \(String(describing: error), privacy: .public)")
             }
+            guard self?.syncEngine === syncEngine else { return }
             if !readOnly {
                 do {
                     try await syncEngine.sendChanges()
@@ -135,7 +138,7 @@ final class RegistrySync: NSObject, CKSyncEngineDelegate {
     func nextRecordZoneChangeBatch(
         _ context: CKSyncEngine.SendChangesContext, syncEngine: CKSyncEngine
     ) async -> CKSyncEngine.RecordZoneChangeBatch? {
-        if readOnly {
+        if readOnly || self.syncEngine !== syncEngine || engine?.cloudAccountScope == nil {
             return nil
         } // hard block: a read-only client sends NOTHING
         let scope = context.options.scope
@@ -164,6 +167,7 @@ final class RegistrySync: NSObject, CKSyncEngineDelegate {
 
     /// ── Delegate event pump ──────────────────────────────────────────────────────────────────────
     func handleEvent(_ event: CKSyncEngine.Event, syncEngine: CKSyncEngine) async {
+        guard self.syncEngine === syncEngine, engine != nil else { return }
         switch event {
         case let .stateUpdate(e): saveState(e.stateSerialization)
         case let .accountChange(e): handleAccountChange(e)
@@ -186,7 +190,7 @@ final class RegistrySync: NSObject, CKSyncEngineDelegate {
     private func handleAccountChange(_ e: CKSyncEngine.Event.AccountChange) {
         switch e.changeType {
         case .signOut, .switchAccounts:
-            clearState(); knownRecords.removeAll(); saveRecordCache()
+            engine?.accountDidChange()
         default: break
         }
     }
