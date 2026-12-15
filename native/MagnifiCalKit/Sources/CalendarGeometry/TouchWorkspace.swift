@@ -29,7 +29,7 @@ public struct TouchWorkspace: Equatable, Sendable {
     }
 
     public init(size: CGSize, compactHeight: Bool, hasDivision: Bool,
-                activeDivision: CGRect?, occlusions: [CGRect], showPanel: Bool) {
+                activeDivision: CGRect?, occlusions: [CGRect], showPanel: Bool, keepingInspector: Bool = false) {
         let bounds = CGRect(x: 0, y: 0, width: max(0, size.width), height: max(0, size.height))
         self.bounds = bounds
         let blocks = occlusions.compactMap { Self.overlap($0, bounds: bounds) }
@@ -118,6 +118,13 @@ public struct TouchWorkspace: Equatable, Sendable {
         if showPanel, let dock {
             trailing = CGRect(x: leading.maxX - dock, y: leading.minY, width: dock, height: leading.height)
             leading.size.width -= dock
+        } else if keepingInspector, trailing == nil, leading.height >= 480 {
+            // An existing inspector follows a fold back onto a tall single
+            // display. Give it space below the schedule without covering the
+            // selection or creating a new sheet that would lose its draft.
+            let height = min(368, min(leading.height - 288, (leading.height * 0.42).rounded()))
+            trailing = CGRect(x: leading.minX, y: leading.maxY - height, width: leading.width, height: height)
+            leading.size.height -= height
         }
         calendar = leading
         accessory = trailing

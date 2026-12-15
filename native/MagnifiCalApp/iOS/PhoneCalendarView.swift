@@ -91,7 +91,8 @@ struct PhoneCalendarView: View {
     private var workspace: TouchWorkspace {
         TouchWorkspace(size: window.size, compactHeight: verticalSizeClass == .compact,
                        hasDivision: window.hasDivision, activeDivision: window.division,
-                       occlusions: window.cutouts, showPanel: (showDash && sheetNote == nil) || inspectorItem != nil)
+                       occlusions: window.cutouts, showPanel: (showDash && sheetNote == nil) || inspectorItem != nil,
+                       keepingInspector: inspectorItem != nil)
     }
 
     private var touch: TouchLayout {
@@ -208,6 +209,7 @@ struct PhoneCalendarView: View {
         }) {
             MobileSearch(engine: engine, theme: theme, open: { searchTarget = $0 })
         }
+        .environment(\.calendarHasDivision, window.hasDivision)
     }
 
     private func compactInspector(in rect: CGRect) -> CGRect {

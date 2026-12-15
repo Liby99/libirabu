@@ -52,6 +52,19 @@ final class TouchWorkspaceTests: XCTestCase {
         }
     }
 
+    func testExistingInspectorReservesSpaceOnReturnToASingleDisplay() throws {
+        for inside in [true, false] {
+            let plan = TouchWorkspace(size: inside ? CGSize(width: 669, height: 842) : CGSize(width: 382, height: 642),
+                                      compactHeight: false, hasDivision: inside, activeDivision: nil,
+                                      occlusions: [], showPanel: true, keepingInspector: true)
+            assertFits(plan)
+            XCTAssertFalse(plan.hasPermanentPanel)
+            XCTAssertEqual(plan.calendar.maxY, try XCTUnwrap(plan.accessory).minY)
+            XCTAssertGreaterThanOrEqual(plan.calendar.height, 288)
+            XCTAssertGreaterThanOrEqual(try XCTUnwrap(plan.accessory).height, 192)
+        }
+    }
+
     func testBothFlatWindowsHaveNoSeam() throws {
         let flat = workspace(800, 600)
         XCTAssertEqual(flat.arrangement, .wide)

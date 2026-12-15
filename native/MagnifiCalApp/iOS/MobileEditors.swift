@@ -6,6 +6,28 @@ import CalendarRender
 import SwiftUI
 import UniformTypeIdentifiers
 
+extension EnvironmentValues {
+    @Entry var calendarHasDivision = false
+}
+
+/// Put editors on the page with the details. Keep one presentation through
+/// folding, so SwiftUI can move a live form without reconstructing its draft.
+private struct CalendarEditorPlacement: ViewModifier {
+    @Environment(\.calendarHasDivision) private var hasDivision
+
+    func body(content: Content) -> some View {
+        #if compiler(>=6.4)
+            if #available(iOS 27.1, *) {
+                content.presentationPlacement(hasDivision ? .trailing : .automatic)
+            } else {
+                content
+            }
+        #else
+            content
+        #endif
+    }
+}
+
 struct MobileEntryEditor: View {
     let engine: CalendarEngine
     let original: CalendarEntryDraft
@@ -117,6 +139,7 @@ struct MobileEntryEditor: View {
             } message: { Text(error ?? "") }
         }
         .interactiveDismissDisabled(draft != original || importing)
+        .modifier(CalendarEditorPlacement())
         .environment(\.timeZone, .gmt)
         .environment(\.calendar, CalendarEntryDraft.calendar)
     }
@@ -516,5 +539,6 @@ struct MobileNoteEditor: View {
             } message: { Text(error ?? "") }
         }
         .interactiveDismissDisabled(value != note.text || importing)
+        .modifier(CalendarEditorPlacement())
     }
 }

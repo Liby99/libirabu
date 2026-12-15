@@ -183,6 +183,28 @@
         }
 
         #if compiler(>=6.4)
+            /// The same physical orientation produces a tall cover and a wide inner display.
+            /// Wait for the app to move between screens before reading the toolbar or editor.
+            private func waitForWindow(wide: Bool, widerThan coverWidth: CGFloat = 0,
+                                       file: StaticString = #filePath, line: UInt = #line) {
+                let match = NSPredicate { object, _ in
+                    guard let frame = (object as? XCUIElement)?.frame, !frame.isEmpty else { return false }
+                    return min(frame.width, frame.height) > coverWidth && (frame.width > frame.height) == wide
+                }
+                let wait = XCTNSPredicateExpectation(predicate: match, object: app.windows.firstMatch)
+                XCTAssertEqual(XCTWaiter().wait(for: [wait], timeout: 8), .completed, file: file, line: line)
+            }
+
+            private func waitForDetailPage(_ field: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+                let middle = app.windows.firstMatch.frame.midX
+                let match = NSPredicate { object, _ in
+                    guard let frame = (object as? XCUIElement)?.frame else { return false }
+                    return frame.minX > middle
+                }
+                let wait = XCTNSPredicateExpectation(predicate: match, object: field)
+                XCTAssertEqual(XCTWaiter().wait(for: [wait], timeout: 6), .completed, file: file, line: line)
+            }
+
             func testDuoDatePathAndNoteSurviveChangingDisplays() throws {
                 guard #available(iOS 27.1, *), let hinge = XCUIDevice.shared.hinge else {
                     throw XCTSkip("Requires an iPhone Duo simulator")
@@ -195,7 +217,8 @@
                 let device = XCUIDevice.shared
                 hinge.angle = 0
                 device.orientation = .portrait
-                let cover = app.frame
+                waitForWindow(wide: false)
+                let cover = app.windows.firstMatch.frame
                 tap("calendar-more")
                 tap("Go to current")
                 tap("Day")
@@ -203,17 +226,19 @@
                 device.orientation = .landscapeRight
                 let today = app.buttons["today"].firstMatch
                 XCTAssertTrue(today.wait(for: \.isHittable, toEqual: true, timeout: 6))
-                XCTAssertTrue(app.frame.contains(today.frame))
+                XCTAssertTrue(app.windows.firstMatch.frame.contains(today.frame))
                 capture("Duo cover landscape")
                 hinge.angle = .pi
+                device.orientation = .portrait
+                waitForWindow(wide: true, widerThan: cover.width)
                 let week = app.buttons["calendar.week"].firstMatch
                 let month = app.buttons["calendar.month"].firstMatch
                 let day = app.descendants(matching: .any)["calendar.day"].firstMatch
                 XCTAssertTrue(day.waitForExistence(timeout: 10))
                 XCTAssertTrue(week.label.hasPrefix("Week "))
-                XCTAssertTrue(month.isHittable)
+                XCTAssertTrue(month.wait(for: \.isHittable, toEqual: true, timeout: 6))
                 XCTAssertTrue(week.isHittable)
-                XCTAssertLessThan(week.frame.midY, app.frame.midY)
+                XCTAssertLessThan(week.frame.midY, app.windows.firstMatch.frame.midY)
                 XCTAssertLessThan(month.frame.maxX, week.frame.minX)
                 let date = day.label
                 capture("Duo spelled out date")
@@ -235,16 +260,19 @@
                     XCTAssertTrue(app.buttons["note-save"].isHittable, name, file: file, line: line)
                     capture(name)
                 }
+                waitForDetailPage(field)
                 check("Duo book note")
-                device.orientation = .portrait
+                device.orientation = .landscapeLeft
+                waitForWindow(wide: false, widerThan: cover.width)
                 check("Duo tabletop note")
                 hinge.angle = .pi
                 check("Duo tall note")
+                device.orientation = .portrait
                 hinge.angle = 0
-                XCTAssertTrue(app.wait(for: \.frame, toEqual: cover, timeout: 8))
+                XCTAssertTrue(app.windows.firstMatch.wait(for: \.frame, toEqual: cover, timeout: 8))
                 check("Duo cover note")
                 hinge.angle = .pi
-                device.orientation = .landscapeRight
+                waitForWindow(wide: true, widerThan: cover.width)
                 check("Duo wide note")
                 hinge.angle = .pi / 2
                 tap("note-save")
@@ -269,56 +297,50 @@
                     XCUIDevice.shared.orientation = .portrait
                 }
                 let viewport = app.otherElements["calendar.viewport"].firstMatch
-                let inspector = app.otherElements["calendar.inspector"].firstMatch
+                let inspector = app.scrollViews["calendar.inspector"].firstMatch
                 let dashboard = app.otherElements["dashboard.dock"].firstMatch
-                func shape(_ landscape: Bool, file: StaticString = #filePath, line: UInt = #line) {
-                    let match = NSPredicate { value, _ in
-                        guard let frame = (value as? XCUIElement)?.frame else { return false }
-                        return landscape ? frame.width > frame.height : frame.width < frame.height
-                    }
-                    let wait = XCTNSPredicateExpectation(predicate: match, object: app)
-                    XCTAssertEqual(XCTWaiter().wait(for: [wait], timeout: 8), .completed, file: file, line: line)
-                }
                 func checkControls(file: StaticString = #filePath, line: UInt = #line) {
                     XCTAssertTrue(viewport.waitForExistence(timeout: 6), file: file, line: line)
                     let tools = ["today", "dashboard", "calendar-more", "new-event"].map { app.buttons[$0].firstMatch }
                     for (i, tool) in tools.enumerated() {
                         XCTAssertTrue(tool.isHittable, tool.identifier, file: file, line: line)
-                        XCTAssertTrue(app.frame.contains(tool.frame), tool.identifier, file: file, line: line)
-                        XCTAssertGreaterThanOrEqual(tool.frame.width, 44, file: file, line: line)
-                        XCTAssertGreaterThanOrEqual(tool.frame.height, 44, file: file, line: line)
+                        XCTAssertTrue(app.windows.firstMatch.frame.contains(tool.frame), tool.identifier, file: file, line: line)
+                        // A 90° transform can return 43.99999999999997 for a 44 pt target.
+                        let epsilon: CGFloat = 0.0001
+                        XCTAssertGreaterThanOrEqual(tool.frame.width, 44 - epsilon, file: file, line: line)
+                        XCTAssertGreaterThanOrEqual(tool.frame.height, 44 - epsilon, file: file, line: line)
                         for other in tools.prefix(i) {
-                            XCTAssertFalse(tool.frame.intersects(other.frame), file: file, line: line)
+                            XCTAssertFalse(tool.frame.insetBy(dx: epsilon, dy: epsilon).intersects(other.frame),
+                                           file: file, line: line)
                         }
                     }
                 }
 
                 hinge.angle = 0
-                shape(false)
+                waitForWindow(wide: false)
                 checkControls()
-                let cover = app.frame
+                let cover = app.windows.firstMatch.frame
                 capture("Duo outer")
                 tap("new-event")
                 title("Harbor fold")
                 tap("entry-save")
 
                 hinge.angle = .pi
-                XCUIDevice.shared.orientation = .landscapeLeft
-                shape(true)
+                waitForWindow(wide: true, widerThan: cover.width)
                 checkControls()
-                XCTAssertGreaterThan(app.frame.width, cover.width)
+                XCTAssertGreaterThan(app.windows.firstMatch.frame.width, cover.width)
                 XCTAssertFalse(dashboard.exists)
                 let flatWidth = viewport.frame.width
                 capture("Duo flat landscape")
                 find("Harbor fold")
                 XCTAssertTrue(inspector.waitForExistence(timeout: 6))
                 XCTAssertLessThan(viewport.frame.width, flatWidth)
-                let chosen = app.staticTexts["Harbor fold"].firstMatch
+                let chosen = inspector.staticTexts["Harbor fold"].firstMatch
                 XCTAssertTrue(chosen.waitForExistence(timeout: 6))
                 capture("Duo flat inspector")
 
                 hinge.angle = .pi / 2
-                shape(true)
+                waitForWindow(wide: true, widerThan: cover.width)
                 checkControls()
                 XCTAssertTrue(chosen.exists)
                 XCTAssertLessThan(viewport.frame.maxX, inspector.frame.minX)
@@ -326,13 +348,14 @@
                 capture("Duo book")
 
                 hinge.angle = .pi
-                XCUIDevice.shared.orientation = .portrait
-                shape(false)
+                XCUIDevice.shared.orientation = .landscapeLeft
+                waitForWindow(wide: false, widerThan: cover.width)
                 XCTAssertTrue(chosen.waitForExistence(timeout: 5))
                 XCTAssertTrue(inspector.exists)
+                XCTAssertLessThanOrEqual(viewport.frame.maxY, inspector.frame.minY + 0.01)
                 capture("Duo flat portrait")
                 hinge.angle = .pi / 2
-                shape(false)
+                waitForWindow(wide: false, widerThan: cover.width)
                 checkControls()
                 XCTAssertTrue(chosen.exists)
                 XCTAssertLessThan(viewport.frame.maxY, inspector.frame.minY)
@@ -341,20 +364,21 @@
                 tap("entry-edit")
                 let field = app.descendants(matching: .any)["entry-title"].firstMatch
                 XCTAssertTrue(field.waitForExistence(timeout: 6))
-                field.tap()
+                field.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
                 field.typeText(" draft")
                 let edited = try XCTUnwrap(field.value as? String)
-                XCTAssertTrue(edited.contains("draft"))
+                XCTAssertEqual(edited, "Harbor fold draft")
                 capture("Duo tabletop edit")
                 hinge.angle = .pi
-                XCUIDevice.shared.orientation = .landscapeLeft
-                shape(true)
+                XCUIDevice.shared.orientation = .portrait
+                waitForWindow(wide: true, widerThan: cover.width)
                 hinge.angle = .pi / 2
+                waitForDetailPage(field)
                 XCTAssertEqual(field.value as? String, edited)
                 capture("Duo book edit")
                 hinge.angle = 0
                 XCUIDevice.shared.orientation = .portrait
-                XCTAssertTrue(app.wait(for: \.frame, toEqual: cover, timeout: 8))
+                XCTAssertTrue(app.windows.firstMatch.wait(for: \.frame, toEqual: cover, timeout: 8))
                 XCTAssertEqual(field.value as? String, edited)
                 capture("Duo outer draft")
                 tap("entry-save")

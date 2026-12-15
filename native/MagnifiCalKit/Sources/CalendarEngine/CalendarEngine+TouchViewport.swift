@@ -38,6 +38,7 @@ extension CalendarEngine {
         }
         let oldY = scrollY
         let oldTimeline = chrome.level >= 2 ? timelineInfo(snapshot()) : nil
+        let selection = oldTimeline == nil ? nil : selectedTimelineHours(visibleDayOnly: true)
         setViewport(next)
 
         // Preserve an edge when parked there. Else keep the middle month and day in view.
@@ -87,6 +88,21 @@ extension CalendarEngine {
                 tlScroll = clamp(hour * timeline.hourH - timeline.viewH / 2, 0, timeline.maxScroll)
             } else {
                 tlScroll = 0
+            }
+            // A shorter pane can clip a previously visible selection even
+            // when the same hour is centred. Keep the selected slice in view
+            // without pulling someone back after they scrolled away from it.
+            if let selection, timeline.hourH > 0, oldTimeline.hourH > 0 {
+                let y = anim.tlScrollTween?.to ?? oldTimeline.scroll
+                if selection.end * oldTimeline.hourH > y,
+                   selection.start * oldTimeline.hourH < y + oldTimeline.viewH {
+                    let start = selection.start * timeline.hourH
+                    let end = min(selection.end * timeline.hourH, start + timeline.viewH)
+                    if anim.tlScrollTween != nil || start < tlScroll + 8 || end > tlScroll + timeline.viewH - 8 {
+                        anim.tlScrollTween = nil
+                        tlScroll = clamp((start + end - timeline.viewH) / 2, 0, timeline.maxScroll)
+                    }
+                }
             }
         }
         pushChrome(level: chrome.level)

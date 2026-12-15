@@ -71,6 +71,36 @@ final class TouchViewportTests: XCTestCase {
         XCTAssertEqual(yearDayW(phone), monthDayW(phone, pin: 0, frac: 0))
     }
 
+    func testShorteningTheTimelineKeepsTheSelectionUnlessTheUserScrolledAway() {
+        let engine = CalendarEngine()
+        let tall = view(669, 820), short = view(669, 310, top: 0, bottom: 0)
+        engine.mainTz = "UTC"
+        engine.setTouchViewport(tall)
+        engine.year = 2026
+        engine.focus = 11
+        engine.daily.dom = 15
+        engine.z = 3
+        engine.pushChrome()
+        let id = engine.createTimedEvent(year: 2026, month: 11, day: 15, startHour: 9, endHour: 10,
+                                         title: "Harbor", color: "blue", anchorTz: "UTC")
+        engine.select(id)
+        let info = timelineInfo(engine.snapshotInput())
+        engine.tlScroll = 8.5 * info.hourH
+        engine.setTouchViewport(short)
+        let folded = timelineInfo(engine.snapshotInput())
+        XCTAssertLessThanOrEqual(folded.scroll, 9 * folded.hourH)
+        XCTAssertGreaterThanOrEqual(folded.scroll + folded.viewH, 10 * folded.hourH)
+        XCTAssertEqual(engine.selectedId, id)
+
+        engine.setTouchViewport(tall)
+        engine.tlScroll = 14 * info.hourH
+        let before = timelineInfo(engine.snapshotInput())
+        engine.setTouchViewport(short)
+        let after = timelineInfo(engine.snapshotInput())
+        XCTAssertEqual((after.scroll + after.viewH / 2) / after.hourH,
+                       (before.scroll + before.viewH / 2) / before.hourH, accuracy: 0.01)
+    }
+
     func testFoldingCancelsUnreleasedBoundaryPullsAtEveryZoom() {
         let cover = view(382, 678), book = view(455, 628)
         for level in 0 ... 3 {
