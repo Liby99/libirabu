@@ -13,6 +13,7 @@ public struct ProviderCalendarsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.webAuthenticationSession) private var browser
     @State private var create: ProviderEventEdit?
+    @State private var refreshCalendar: ProviderCalendar?
     @State private var addProvider: CalendarProvider?
     @State private var prompt: Prompt?
     @State private var confirmationContext: UUID?
@@ -56,8 +57,12 @@ public struct ProviderCalendarsView: View {
             guard old != nil else { return }
             prompt = nil
             create = nil
+            refreshCalendar = nil
             addProvider = nil
             editorError = nil
+        }
+        .sheet(item: $refreshCalendar) { calendar in
+            ProviderYearRefreshView(engine: engine, calendar: calendar)
         }
         .sheet(item: $create) { edit in
             ProviderEventEditor(engine: engine, edit: edit)
@@ -203,7 +208,7 @@ public struct ProviderCalendarsView: View {
                         }
                     }
                     if account.selected[calendar.id] != nil {
-                        selectionStatus(calendar.id, title: calendar.title)
+                        selectionStatus(calendar.id, title: calendar.title, source: calendar)
                     }
                 }
             }
@@ -233,7 +238,8 @@ public struct ProviderCalendarsView: View {
         }
     }
 
-    @ViewBuilder private func selectionStatus(_ id: String, title: String) -> some View {
+    @ViewBuilder private func selectionStatus(_ id: String, title: String,
+                                              source: ProviderCalendar? = nil) -> some View {
         if let issue = session.problems[id] {
             warning(issue)
         }
@@ -242,7 +248,18 @@ public struct ProviderCalendarsView: View {
         } else if !session.isBusy {
             Text("Waiting for the first complete refresh.").font(.caption).foregroundStyle(.secondary)
         }
-        removeButton(id, title: title)
+        HStack(spacing: 16) {
+            if let source {
+                Button("Refresh by year…") {
+                    editorError = nil
+                    refreshCalendar = source
+                }
+                .font(.caption)
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Refresh \(title) by year")
+            }
+            removeButton(id, title: title)
+        }
     }
 
     private func removeButton(_ id: String, title: String) -> some View {
