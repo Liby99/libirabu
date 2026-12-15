@@ -223,6 +223,9 @@
                 tap("Go to current")
                 tap("Day")
                 capture("Duo cover day")
+                let coverMonth = app.buttons["calendar.month"].firstMatch
+                XCTAssertTrue(coverMonth.waitForExistence(timeout: 5))
+                XCTAssertLessThan(coverMonth.frame.midY, cover.midY)
                 device.orientation = .landscapeRight
                 let today = app.buttons["today"].firstMatch
                 XCTAssertTrue(today.wait(for: \.isHittable, toEqual: true, timeout: 6))
@@ -364,6 +367,8 @@
                 tap("entry-edit")
                 let field = app.descendants(matching: .any)["entry-title"].firstMatch
                 XCTAssertTrue(field.waitForExistence(timeout: 6))
+                capture("Duo tabletop form")
+                XCTAssertGreaterThan(field.frame.minY, viewport.frame.maxY)
                 field.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
                 field.typeText(" draft")
                 let edited = try XCTUnwrap(field.value as? String)

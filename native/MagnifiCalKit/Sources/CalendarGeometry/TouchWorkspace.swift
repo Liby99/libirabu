@@ -7,6 +7,7 @@ public struct TouchWorkspace: Equatable, Sendable {
     public enum Arrangement: Sendable {
         case standard, cornerCamera, wide, tall, book, tabletop
     }
+    public enum Side: Sendable { case leading, trailing }
 
     public let bounds: CGRect
     public let arrangement: Arrangement
@@ -29,7 +30,8 @@ public struct TouchWorkspace: Equatable, Sendable {
     }
 
     public init(size: CGSize, compactHeight: Bool, hasDivision: Bool,
-                activeDivision: CGRect?, occlusions: [CGRect], showPanel: Bool, keepingInspector: Bool = false) {
+                activeDivision: CGRect?, occlusions: [CGRect], showPanel: Bool, keepingInspector: Bool = false,
+                systemSide: Side? = nil) {
         let bounds = CGRect(x: 0, y: 0, width: max(0, size.width), height: max(0, size.height))
         self.bounds = bounds
         let blocks = occlusions.compactMap { Self.overlap($0, bounds: bounds) }
@@ -44,7 +46,7 @@ public struct TouchWorkspace: Equatable, Sendable {
             split.height >= split.width ? .book : .tabletop
         } else if hasDivision {
             size.width > size.height ? .wide : .tall
-        } else if camera != nil {
+        } else if camera != nil || systemSide != nil {
             .cornerCamera
         } else {
             .standard
@@ -78,7 +80,7 @@ public struct TouchWorkspace: Equatable, Sendable {
         var bar: CGRect?
         if kind == .book || kind == .wide || kind == .cornerCamera {
             let host = trailing ?? leading
-            let left = kind == .cornerCamera && (camera?.midX ?? bounds.width) < bounds.midX
+            let left = kind == .cornerCamera && (camera.map { $0.midX < bounds.midX } ?? (systemSide == .leading))
             let width: CGFloat = 56
             var strip = CGRect(x: left ? host.minX : host.maxX - width, y: host.minY, width: width, height: host.height)
             strip = Self.clearCutouts(strip, blocks)

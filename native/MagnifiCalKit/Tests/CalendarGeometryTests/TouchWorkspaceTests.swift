@@ -52,6 +52,19 @@ final class TouchWorkspaceTests: XCTestCase {
         }
     }
 
+    func testStatusAreaAlreadyOutsideTheCalendarUsesTheAdjacentEdge() throws {
+        for side in [TouchWorkspace.Side.leading, .trailing] {
+            let plan = TouchWorkspace(size: CGSize(width: 382, height: 644), compactHeight: false,
+                                      hasDivision: false, activeDivision: nil, occlusions: [],
+                                      showPanel: false, systemSide: side)
+            XCTAssertTrue(plan.topBreadcrumb)
+            let actions = try XCTUnwrap(plan.actions)
+            XCTAssertEqual(actions.minX, side == .leading ? 0 : plan.calendar.maxX)
+            XCTAssertEqual(plan.calendar.width + actions.width, plan.bounds.width)
+            assertFits(plan)
+        }
+    }
+
     func testExistingInspectorReservesSpaceOnReturnToASingleDisplay() throws {
         for inside in [true, false] {
             let plan = TouchWorkspace(size: inside ? CGSize(width: 669, height: 842) : CGSize(width: 382, height: 642),
@@ -132,6 +145,22 @@ final class TouchWorkspaceTests: XCTestCase {
         XCTAssertEqual(rail.safeBottom, 0)
         XCTAssertEqual(Viewport(w: 360, h: 550, touch: rail).timelineBottom,
                        Viewport(w: 360, h: 550, touch: tall).timelineBottom + 48)
+    }
+
+    func testWeeklyNoteStaysWithTheMajorityOfTheVisibleDays() {
+        for width: CGFloat in [382, 620, 840] {
+            let vp = Viewport(w: width, h: 680, touch: TouchLayout(safeTop: 0, safeBottom: 0))
+            // Start each window between Sunday the 13th and Saturday the 19th.
+            // A window showing Thursday through Saturday still belongs to the earlier week.
+            for offset in 0 ... 6 {
+                let scene = SceneInput(z: 2, focus: 11, week: 2 + CGFloat(offset) / 7, vp: vp,
+                                       scrollY: 0, tlScroll: 0, now: Date(), year: 2026)
+                let turn = weekDashTurn(scene)
+                let majority = offset + Int(vp.weekDaysVisible) / 2 < 7 ? "2026-12-13" : "2026-12-20"
+                XCTAssertEqual(turn.p < 0.5 ? turn.fromKey : turn.toKey, majority)
+                XCTAssertEqual(vp.visibleWeekIndex(scene.week), majority == "2026-12-13" ? 2 : 3)
+            }
+        }
     }
 
     func testShortCalendarKeepsAllFourRowsTappableAndReclaimsTimelineSpace() throws {

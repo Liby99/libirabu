@@ -75,7 +75,7 @@ public struct Breadcrumb: View {
                     .accessibilityLabel(month)
             }
             if chrome.level >= 2 {
-                let wk = Int(chrome.week.rounded()) + 1
+                let wk = visibleWeekNumber
                 let shorthand = labels == .automatic && Layout.isCompactGutter
                 sep
                 crumbButton(shorthand ? "Wk \(wk)" : "Week \(wk)", active: chrome.level == 2) {
@@ -95,6 +95,18 @@ public struct Breadcrumb: View {
             }
         }
         .padding(.horizontal, inset)
+    }
+
+    private var visibleWeekNumber: Int {
+        #if os(iOS)
+            if chrome.level == 3 {
+                return weekOfDate(chrome.year, chrome.displayFocus, chrome.displayDom) + 1
+            }
+            let index = engine.viewport.visibleWeekIndex(CGFloat(chrome.week))
+            return max(1, min(weeksInMonth(chrome.year, chrome.displayFocus), index + 1))
+        #else
+            return Int(chrome.week.rounded()) + 1
+        #endif
     }
 
     private func yearLabel(atYear: Bool) -> some View {

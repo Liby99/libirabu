@@ -236,8 +236,8 @@ func pinnedDashLeft(_ g: SceneInput) -> CGFloat? {
 
 /// Weekly-dashboard carousel state. The week window scrolls per-DAY (fractional `week`), but the
 /// dashboard shows one calendar week at a time: it rests on the MAJORITY week and transitions
-/// while the viewport's LEFT border traverses the column `weekTurnAnchor` days past the base
-/// week's Sunday — before that band p = 0 (base week at rest), past it p = 1 (next week at rest).
+/// while the centre of the viewport crosses Sunday. The week in the middle of
+/// three visible days can differ from the one in the middle of seven.
 /// The labels double as headline text (Canvas header) and identity keys (webview sub-panels).
 public struct WeekTurn: Equatable, Sendable {
     public var from: String // base week's headline ("Jul 13 – 19, 2026")
@@ -256,11 +256,15 @@ public func weekSundayIso(_ year: Int, _ focus: Int, _ startDOM: Int) -> String 
     return String(format: "%04d-%02d-%02d", s.year, s.month + 1, s.day)
 }
 
-/// Left-border day offset (days past the base Sunday) where the week turn runs: p ramps 0→1 over
-/// [anchor, anchor + 1] — 3 = the border sweeping the Wednesday column (wed→thu), which puts
-/// p = 0.5 exactly at the true visible-majority tie (3.5 days each side) and makes every rest
-/// stop show the majority week.
-private let weekTurnAnchor: CGFloat = 3
+extension Viewport {
+    /// First day offset in the one-day transition between two weekly notes.
+    fileprivate var weekTurnAnchor: CGFloat { 7 - (weekDaysVisible + 1) / 2 }
+
+    public func visibleWeekIndex(_ week: CGFloat) -> Int {
+        let base = floor(week)
+        return Int(base) + ((week - base) * 7 - weekTurnAnchor >= 0.5 ? 1 : 0)
+    }
+}
 
 public func weekDashTurn(_ g: SceneInput) -> WeekTurn {
     // Engine override: a big-fling glide CRUISES the carousel over its whole travel, a caught
@@ -281,7 +285,7 @@ public func weekDashTurn(_ g: SceneInput) -> WeekTurn {
                     to: weekRangeLabel(g.year, g.focus, s0 + 7),
                     fromKey: weekSundayIso(g.year, g.focus, s0),
                     toKey: weekSundayIso(g.year, g.focus, s0 + 7),
-                    p: clamp(o - weekTurnAnchor, 0, 1))
+                    p: clamp(o - g.vp.weekTurnAnchor, 0, 1))
 }
 
 /// "Jul 13 – 19, 2026" for the week whose Sunday is (possibly spilling) day-of-month `startDOM`.

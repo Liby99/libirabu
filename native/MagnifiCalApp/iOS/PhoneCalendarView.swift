@@ -22,6 +22,7 @@ struct MobileCalendarWindow {
     let size: CGSize
     let insets: TouchLayout
     var hasDivision = false
+    var systemSide: TouchWorkspace.Side?
     var division: CGRect?
     var cutouts: [CGRect] = []
 
@@ -34,6 +35,14 @@ struct MobileCalendarWindow {
                 hasDivision = !regions.isEmpty
                 division = regions.first(where: \.isActive)?.frame
                 cutouts = proxy.reservedRegions(kind: .occlusion).map(\.frame)
+                // On the cover, iOS can place the entire status area next to
+                // the safe rectangle. Its camera no longer intersects the
+                // canvas. Keep the actions just inside that system edge.
+                let safe = proxy.safeAreaInsets
+                if safe.top == 0, min(safe.leading, safe.trailing) == 0,
+                   max(safe.leading, safe.trailing) >= 44 {
+                    systemSide = safe.leading > safe.trailing ? .leading : .trailing
+                }
             }
         #endif
     }
@@ -92,7 +101,7 @@ struct PhoneCalendarView: View {
         TouchWorkspace(size: window.size, compactHeight: verticalSizeClass == .compact,
                        hasDivision: window.hasDivision, activeDivision: window.division,
                        occlusions: window.cutouts, showPanel: (showDash && sheetNote == nil) || inspectorItem != nil,
-                       keepingInspector: inspectorItem != nil)
+                       keepingInspector: inspectorItem != nil, systemSide: window.systemSide)
     }
 
     private var touch: TouchLayout {
@@ -210,6 +219,7 @@ struct PhoneCalendarView: View {
             MobileSearch(engine: engine, theme: theme, open: { searchTarget = $0 })
         }
         .environment(\.calendarHasDivision, window.hasDivision)
+        .environment(\.calendarTabletopHeight, layout.arrangement == .tabletop ? layout.accessory?.height : nil)
     }
 
     private func compactInspector(in rect: CGRect) -> CGRect {

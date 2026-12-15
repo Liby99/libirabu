@@ -8,17 +8,22 @@ import UniformTypeIdentifiers
 
 extension EnvironmentValues {
     @Entry var calendarHasDivision = false
+    @Entry var calendarTabletopHeight: CGFloat?
 }
 
 /// Put editors on the page with the details. Keep one presentation through
 /// folding, so SwiftUI can move a live form without reconstructing its draft.
 private struct CalendarEditorPlacement: ViewModifier {
     @Environment(\.calendarHasDivision) private var hasDivision
+    @Environment(\.calendarTabletopHeight) private var tabletopHeight
 
     func body(content: Content) -> some View {
         #if compiler(>=6.4)
             if #available(iOS 27.1, *) {
+                // The system lifts the active field above the software
+                // keyboard. With it closed, the form fits below the fold.
                 content.presentationPlacement(hasDivision ? .trailing : .automatic)
+                    .presentationDetents([tabletopHeight.map { .height(max(1, $0 - 8)) } ?? .large])
             } else {
                 content
             }

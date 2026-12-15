@@ -64,6 +64,7 @@ each release.
 - On a new device, MagnifiCal waits for the calendar list to finish downloading and keeps your iCloud Main calendar available.
 - Development installs on iPhone and iPad keep test edits separate from your TestFlight calendars.
 - Today keeps the current hour in view when you zoom in from the bottom of a year. Folding or resizing during an unfinished swipe cancels that swipe.
+- The week label and weekly note now follow the middle of a three- or five-day window, and Day shows the week that contains its date.
 
 ### Improved
 - Returning to the app on iPhone or iPad no longer scans every calendar or writes a diagnostic report to Files.
