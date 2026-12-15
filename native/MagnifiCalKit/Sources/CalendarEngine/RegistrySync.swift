@@ -53,7 +53,14 @@ final class RegistrySync: NSObject, CKSyncEngineDelegate {
         )
         syncEngine = CKSyncEngine(config)
         if savedState == nil, !readOnly {
-            enqueueFullPush(engine)
+            #if os(iOS)
+                // A new mobile installation should discover the server's registry
+                // before offering edits. Its placeholder Main must not rename an
+                // existing Mac calendar or revive a removed calendar.
+                syncEngine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: zoneID))])
+            #else
+                enqueueFullPush(engine)
+            #endif
         }
         cloudLog.notice("RegistrySync started (readOnly \(self.readOnly), freshState \(savedState == nil))")
         Task { [weak self] in

@@ -126,6 +126,7 @@ public extension CalendarEngine {
 
         // Repoint at the target calendar and load it.
         registry.setActive(id)
+        chrome.contentRevision &+= 1
         store = ItemStore(calendarId: id)
         restoreItemsFromStore()
         migrateAnchors()
@@ -191,6 +192,7 @@ public extension CalendarEngine {
             && registry.all.map(\.id) == [CalendarRegistry.mainId]
             && liveItemCount == 0 && items.dailyNotes.isEmpty && unsent.isEmpty
             && items.richById.isEmpty && items.trackNames == CalendarItems().trackNames
+        chrome.contentRevision &+= 1
         for m in upserts {
             registry.upsertRemote(m)
         }

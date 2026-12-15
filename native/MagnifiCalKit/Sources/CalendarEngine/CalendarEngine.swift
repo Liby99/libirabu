@@ -491,7 +491,10 @@ public final class CalendarEngine {
     /// ── Cloud-sync seam (Phase 1) ─────────────────────────────────────────────────
     /// The state the sync layer last saw, for computing per-record deltas at persist.
     var syncedState: PersistedState?
-    var unsent: [String: UploadIntent] = [:]
+    var unsent: [String: UploadIntent] = [:] {
+        didSet { syncMonitor.pendingUploadCount = unsent.count }
+    }
+    public var pendingUploadCount: Int { syncMonitor.pendingUploadCount }
     /// Fired at the persist choke point with the record ids that changed since the last
     /// persist: (upserted, deleted). Phase 2's cloud layer maps these to CKSyncEngine
     /// pending changes. A change to the lane labels upserts `trackNamesRecordID`.
@@ -702,6 +705,7 @@ public final class CalendarEngine {
     }
 
     func schedulePersist() { // internal: +Extensions files persist too
+        chrome.contentRevision &+= 1
         wake() // universal edit chokepoint (covers non-txn setters: notes, rich fields, daily notes)
         persistWork?.cancel()
         let work = DispatchWorkItem { [weak self] in self?.persistNow() }

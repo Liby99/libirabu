@@ -13,6 +13,7 @@ import Observation
     public var lastSyncedAt: Date?
     /// A currently-running manual "Sync Now" (drives the menu's disabled/label state).
     public var isSyncing = false
+    public internal(set) var pendingUploadCount = 0
     /// Bumped every minute so views observing this object re-render their relative-time label.
     public var minuteTick = 0
 

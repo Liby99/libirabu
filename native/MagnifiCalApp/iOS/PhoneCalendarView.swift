@@ -1,4 +1,4 @@
-// The iPhone read-only calendar surface — the same scene the Mac renders, minus editing.
+// The touch calendar shares the Mac scene and edits the same local calendar model.
 //
 // Layer stack (bottom → top):
 //   PhoneDriverLayer  — invisible per-level ScrollView drivers (touch physics → engine state)
@@ -22,7 +22,10 @@ struct PhoneCalendarView: View {
     @Environment(\.colorScheme) private var scheme
     @AppStorage("cc.fpsHUD") private var hudPref = false // same key as the Mac's Developer toggle
     @State private var sheetItem: SheetItem?
-    @State private var showAI = false
+    @State private var draft: CalendarEntryDraft?
+    @State private var showSearch = false
+    @State private var showCalendars = false
+    @State private var searchTarget: String?
     @State private var showDash = false
     @State private var dashTab: DashTab = .todo // survives open/close (like the Mac's tab memory)
     /// A drawer row asked for navigation: run it AFTER the sheet dismisses (navigating behind
@@ -151,17 +154,20 @@ struct PhoneCalendarView: View {
                                  .presentationBackgroundInteraction(.enabled(upThrough: .medium))
                                  .presentationDragIndicator(.visible)
         }
-        .sheet(isPresented: $showAI) {
-            VStack(spacing: 10) {
-                Image(systemName: "sparkles")
-                    .font(.title)
-                    .foregroundStyle(.tint)
-                Text("The assistant is coming to iPhone.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+        .sheet(item: $draft) { entry in
+            MobileEntryEditor(engine: engine, entry: entry) { id in
+                engine.revealAndSelect(id: id)
             }
-            .presentationDetents([.fraction(0.25)])
-            .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showCalendars) { MobileCalendars(engine: engine) }
+        .sheet(isPresented: $showSearch, onDismiss: {
+            if let searchTarget {
+                engine.revealAndSelect(id: searchTarget)
+                sheetItem = SheetItem(id: searchTarget)
+                self.searchTarget = nil
+            }
+        }) {
+            MobileSearch(engine: engine, theme: theme, open: { searchTarget = $0 })
         }
     }
 
@@ -216,7 +222,9 @@ struct PhoneCalendarView: View {
                         }
                     }
                 } else if !engine.isDayLevel {
-                    engine.navigate(at: p) // day level: nothing deeper to drill into
+                    engine.navigate(at: p)
+                } else if case let .timeline(y, m, d, hour) = engine.emptySpot(at: p) {
+                    draft = engine.newEntry(on: YMD(y, m, d), hour: min(23.75, max(0, hour)))
                 }
             }
             .exclusively(before: SpatialTapGesture()
@@ -267,37 +275,81 @@ struct PhoneCalendarView: View {
 
     // ── Chrome ───────────────────────────────────────────────────────────────────────
 
-    /// Floating Liquid Glass toolbar (Music/Safari style, iOS 26): two capsules resting
-    /// ABOVE the calendar canvas — Breadcrumb on the left; AI + the dashboard drawer on the
-    /// right. The canvas runs full-height beneath them. Configuration lives in the system
-    /// Settings app (Settings ▸ MagnifiCal — see PhoneSettingsBridge in CalendarApp_iOS).
+    /// Keep the familiar breadcrumb whenever it fits. A single back step
+    /// replaces it on narrow screens, preserving the full touch targets.
     private var bottomBar: some View {
-        HStack {
-            HStack(spacing: 0) {
-                Breadcrumb(engine: engine)
+        let _ = engine.chrome.contentRevision
+        return HStack(spacing: 6) {
+            ViewThatFits(in: .horizontal) {
+                Breadcrumb(engine: engine).fixedSize()
+                Button {
+                    switch engine.chrome.level {
+                    case 3: engine.zoomToWeek()
+                    case 2: engine.zoomToMonth()
+                    default: engine.zoomToYear()
+                    }
+                } label: {
+                    Label(engine.chrome.level == 3 ? "Week" : engine.chrome.level == 2 ? "Month" : "Year",
+                          systemImage: "chevron.backward")
+                        .font(.subheadline.weight(.medium)).padding(.horizontal, 14)
+                }
             }
             .frame(height: 44)
             .glassEffect(.regular, in: .capsule)
-            Spacer()
-            HStack(spacing: 2) {
-                Button { showAI = true } label: {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 17, weight: .medium))
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
+            Spacer(minLength: 0)
+            HStack(spacing: 0) {
+                Button { engine.goToToday() } label: { icon("calendar") }
+                    .accessibilityLabel("Today")
+                    .accessibilityIdentifier("today")
+                    .keyboardShortcut("t", modifiers: .command)
+                Button { showDash.toggle() } label: { icon("checklist") }
+                    .accessibilityLabel("Dashboard")
+                    .accessibilityIdentifier("dashboard")
+                    .keyboardShortcut("j", modifiers: .command)
+                Menu {
+                    Button("Find or go to date", systemImage: "magnifyingglass") { showSearch = true }
+                        .keyboardShortcut("f", modifiers: .command)
+                    Button("Calendars and sync", systemImage: "calendar.badge.clock") { showCalendars = true }
+                    Menu("Go to current", systemImage: "clock") {
+                        ForEach(["Day", "Week", "Month", "Year"], id: \.self) { level in
+                            Button(level) { engine.goToCurrent(level) }
+                        }
+                    }
+                    Section {
+                        Button("Undo", systemImage: "arrow.uturn.backward") {
+                            engine.undo()
+                            engine.flushPendingEdits()
+                        }
+                        .disabled(!engine.canUndo)
+                        .keyboardShortcut("z", modifiers: .command)
+                        Button("Redo", systemImage: "arrow.uturn.forward") {
+                            engine.redo()
+                            engine.flushPendingEdits()
+                        }
+                        .disabled(!engine.canRedo)
+                        .keyboardShortcut("z", modifiers: [.command, .shift])
+                    }
+                } label: { icon("ellipsis") }
+                .accessibilityLabel("More actions")
+                .accessibilityIdentifier("calendar-more")
+                Button { draft = engine.newEntry() } label: {
+                    icon("plus").foregroundStyle(Theme.accent)
                 }
-                Button { showDash = true } label: {
-                    Image(systemName: "checklist")
-                        .font(.system(size: 17, weight: .medium))
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
+                .accessibilityLabel("New event")
+                .accessibilityIdentifier("new-event")
+                .keyboardShortcut("n", modifiers: .command)
             }
+            .fixedSize()
             .glassEffect(.regular, in: .capsule)
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, 24)
-        .offset(y: 8) // nudge into the home-indicator area a touch (visual, not layout)
+        .padding(.horizontal, 14)
+        .padding(.bottom, 4)
+    }
+
+    private func icon(_ name: String) -> some View {
+        Image(systemName: name).font(.system(size: 17, weight: .medium))
+            .frame(width: 44, height: 44).contentShape(Rectangle())
     }
 
     // ── Scene ────────────────────────────────────────────────────────────────────────

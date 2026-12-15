@@ -1,10 +1,5 @@
-// The iPhone app shell — a READ-ONLY viewer over the same CloudKit data as the Mac app.
-//
-// The engine is constructed with cloudReadOnly: true, so CKSyncEngine fetches and applies
-// remote changes but is hard-blocked from ever sending (see CloudSync/RegistrySync.readOnly).
-// The UI (PhoneCalendarView) renders the Mac's scene via the shared CalendarRender target
-// and never mutates. SyncHarnessView (the original sync test harness) is kept in the target
-// for debugging but is no longer the root.
+// Shared iPhone and iPad app shell. CalendarEngine stores and syncs user
+// edits, while CalendarRender draws the same continuous canvas as the Mac.
 
 import CalendarEngine
 import CalendarGeometry
@@ -51,9 +46,7 @@ struct CalendarPhoneApp: App {
         Layout.bottomPad = 104
         // Larger event titles: only a screenful of cells is visible at a time on the phone.
         BandStyle.titleSize = 15
-        // The dashboard drawer is READ-ONLY on the phone (no editing anywhere): panel writes
-        // (checkbox toggles, row menus, quick-add) no-op. Write-once, like the Layout knobs.
-        NativeDash.readOnly = true
+        NativeDash.readOnly = false
 
         // Bench mode (CC_DEMO=bench-*, set in the MagnifiCalPhoneBench scheme): stage the payload
         // into the throwaway Documents/bench-store dir BEFORE the engine loads — the ItemStore
@@ -68,7 +61,7 @@ struct CalendarPhoneApp: App {
         // the month pager rubber-bands at Jan/Dec instead of flipping into the neighbor year
         // (the year view's own flip is disabled in PhoneYearDriver by never arming its
         // overscroll gesture).
-        let e = CalendarEngine(cloudReadOnly: true)
+        let e = CalendarEngine()
         e.monthYearFlipEnabled = false
         e.weekMonthFlipEnabled = false // week window rubber-bands at month edges, no silent month change
         e.dayMonthFlipEnabled = false // day paging rubber-bands at day 1 / last day, same policy
@@ -147,7 +140,7 @@ struct CalendarPhoneApp: App {
             if phase != .active {
                 engine.flushPendingEdits()
             } else if !CalendarEngine.isDemoMode {
-                engine.syncNow() // fetch-only under cloudReadOnly
+                engine.syncNow()
                 PhoneSettingsBridge.apply(engine) // consume + publish Settings ▸ MagnifiCal
                 // Census AFTER the foreground fetch has had time to apply — the systematic
                 // Mac↔phone diff (console category "census" + Files ▸ MagnifiCal/census.json).

@@ -1,10 +1,4 @@
-// The iPhone dashboard DRAWER — the Mac's TODO / PROJ / NOTE panels for the current scope,
-// presented as a bottom sheet over the calendar (deliberately NOT colocated with the canvas:
-// the Mac's pinned side panels don't fit a 390pt portrait screen). The panels themselves are
-// the SHARED CalendarRender views the Mac mounts — read-only here (NativeDash.readOnly is set
-// at launch, so checkbox/row writes no-op); interactability = tab flips, folds, the PROJ
-// accordion, and deadline/todo taps that dismiss the drawer and fly the canvas to the item.
-//
+// Shared mobile dashboard for tasks, projects, and scoped notes.
 // Scope follows the zoom level: year/month → the focused month, week → the settled week of the
 // carousel, day → the focused day — the same keys the Mac's dashBodyPanels derive.
 
@@ -100,7 +94,7 @@ struct PhoneDashboardDrawer: View {
 }
 
 /// The TODO / PROJ / NOTE tab row — the Mac DashTabs' uppercase tracked language, sized
-/// for touch (28pt hit targets).
+/// for touch.
 private struct PhoneDashTabs: View {
     @Binding var tab: DashTab
     let theme: Theme
@@ -122,7 +116,7 @@ private struct PhoneDashTabs: View {
                 .kerning(1.2)
                 .foregroundStyle(tab == t ? Theme.accent : theme.textMuted)
                 .padding(.horizontal, 9)
-                .frame(height: 28)
+                .frame(minHeight: 44)
                 .background(Capsule().fill(tab == t ? Theme.accent.opacity(0.12) : .clear))
                 .contentShape(Capsule())
         }
@@ -164,6 +158,7 @@ private struct PhoneDashHost: View, Equatable {
                                 onReveal: onReveal)
                     .opacity(tab == .todo ? 1 : 0)
                     .allowsHitTesting(tab == .todo)
+                    .accessibilityHidden(tab != .todo)
             }
             if tab == .proj || mountedTabs.contains(.proj) {
                 NativeProjPanel(engine: engine, scope: scope, key: key, theme: theme,
@@ -171,11 +166,13 @@ private struct PhoneDashHost: View, Equatable {
                                 onJump: { key, _ in onJumpNote(key) })
                     .opacity(tab == .proj ? 1 : 0)
                     .allowsHitTesting(tab == .proj)
+                    .accessibilityHidden(tab != .proj)
             }
             if tab == .note || mountedTabs.contains(.note) {
                 PhoneNotePanel(engine: engine, scope: scope, key: key, theme: theme)
                     .opacity(tab == .note ? 1 : 0)
                     .allowsHitTesting(tab == .note)
+                    .accessibilityHidden(tab != .note)
             }
         }
         .onChange(of: tab) { old, new in
@@ -185,7 +182,7 @@ private struct PhoneDashHost: View, Equatable {
     }
 }
 
-/// The NOTE tab, read-only: the scope note rendered by the phone's own markdown view (the
+/// The NOTE tab: the scope note rendered by the phone's own markdown view (the
 /// event sheet's renderer). Storage keys match NativeNotePanel's exactly — day: the bare ISO;
 /// week: "week:<sunday>"; month: "month:<YYYY-MM>".
 private struct PhoneNotePanel: View {
@@ -193,28 +190,38 @@ private struct PhoneNotePanel: View {
     let scope: String
     let key: String
     let theme: Theme
+    @State private var editing: MobileScopeNote?
 
     var body: some View {
         let storageKey = scope == "day" ? key : scope == "week" ? "week:\(key)" : "month:\(key)"
         let _ = engine.noteEdits.gen // external note writes repaint at rest
         let text = engine.dailyNote(storageKey)
-        ScrollView {
-            if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Text(
-                    "No \(scope == "day" ? "daily" : scope == "week" ? "weekly" : "monthly") note yet — write one on the Mac and it syncs here."
-                )
-                .font(.system(size: 12))
-                .foregroundStyle(theme.text.opacity(0.5))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, 6)
-            } else {
-                // Managed import blocks flattened: their HTML-comment markers would render
-                // as paragraphs in a plain markdown pass.
-                PhoneMarkdown(text: ManagedNote.flattenManaged(text), accent: Theme.accent,
-                              theme: theme, attachments: engine.attachments)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+        let title = scope == "day" ? "Daily note" : scope == "week" ? "Weekly note" : "Monthly note"
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                editing = MobileScopeNote(id: storageKey, calendarID: engine.activeCalendarId, title: title, text: text)
+            } label: {
+                Label(text.isEmpty ? "Write a note" : "Edit note", systemImage: "square.and.pencil")
+                    .frame(minHeight: 44)
             }
+            .accessibilityIdentifier("edit-scope-note")
+            ScrollView {
+                if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text("Add notes, tasks, or attachments for this \(scope).")
+                        .font(.system(size: 12))
+                        .foregroundStyle(theme.text.opacity(0.5))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 6)
+                } else {
+                    // Managed import blocks flattened: their HTML-comment markers would render
+                    // as paragraphs in a plain markdown pass.
+                    PhoneMarkdown(text: ManagedNote.flattenManaged(text), accent: Theme.accent,
+                                  theme: theme, attachments: engine.attachments)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .scrollIndicators(.hidden)
         }
-        .scrollIndicators(.hidden)
+        .sheet(item: $editing) { note in MobileNoteEditor(engine: engine, note: note) }
     }
 }

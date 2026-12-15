@@ -447,6 +447,7 @@ extension CalendarEngine {
             return state
         }
 
+        chrome.contentRevision &+= 1
         let updated = merging(editState)
         items.events = updated.events
         items.bands = updated.bands

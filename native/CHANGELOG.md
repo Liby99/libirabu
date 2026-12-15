@@ -1,6 +1,6 @@
 # MagnifiCal — Changelog (private)
 
-The running, developer-facing log for the native apps (macOS MagnifiCal + iOS read-only client).
+The running, developer-facing log for the native apps (macOS MagnifiCal + iPhone and iPad apps).
 Not shipped with the app; the public TestFlight "What to Test" notes are distilled from here at
 each release.
 
@@ -17,6 +17,10 @@ each release.
   per-upload counter and never appear here.
 
 ## [Unreleased]
+
+### Added
+- On iPhone and iPad, create and edit timed events, all-day spans, deadlines and recurring series. Confirm which occurrences to delete and undo a change from More.
+- Edit dashboard notes, add attachments, search events, jump to dates, switch calendars and check sync status from the mobile toolbar.
 
 ### Fixed
 - Pending item edits and deletions survive a restart, a calendar switch or an incoming iCloud update during a save. Undo retains other devices’ changes.

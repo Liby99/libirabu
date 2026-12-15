@@ -68,10 +68,8 @@ targets:
         Release:
           CODE_SIGN_ENTITLEMENTS: CalendarApp-Release.entitlements
 
-  # iPhone app: a READ-ONLY viewer over the same CloudKit container as the macOS shell
-  # above. It links CalendarEngine (CloudKit sync, constructed with cloudReadOnly: true)
-  # and CalendarRender (the portable scene renderer — Canvas passes + glass overlays);
-  # the AppKit-bound CalendarUI is not linked here, so nothing AppKit compiles for iOS.
+  # Shared iPhone and iPad app. CalendarEngine owns edits and iCloud sync,
+  # CalendarRender provides portable views without the macOS AppKit layer.
   CalendarPhone:
     type: application
     platform: iOS
@@ -150,7 +148,7 @@ schemes:
       config: Release
     archive:
       config: Release
-  # iPhone read-only viewer (CalendarPhone target, also product "MagnifiCal").
+  # iPhone and iPad app (CalendarPhone target, also product "MagnifiCal").
   MagnifiCalPhoneDebug:
     build:
       targets:
