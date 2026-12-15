@@ -1,6 +1,7 @@
 #!/bin/bash
 # Isolated Release benchmark of the internal main-actor display projection.
 # Example: RUNS=9 ./scripts/bench-external-display.sh > /tmp/external-display.csv
+# BENCH_COMPONENTS=1 isolates common operations in the mixed five-year fixture.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 work=$(mktemp -d /tmp/magnifical-external.XXXXXX)

@@ -33,6 +33,10 @@ enum ExternalDisplayBench {
             print("Run scripts/bench-external-display.sh with RUNS of at least 3")
             exit(2)
         }
+        if ProcessInfo.processInfo.environment["BENCH_COMPONENTS"] == "1" {
+            measureComponents(repeats: repeats)
+            return
+        }
         print("stage,scenario,external,native,timed,bands,repeats,first_ms,median_ms,worst_ms,sha256")
         let engine = CalendarEngine(cloudReadOnly: true)
         engine.mainTz = zone
@@ -117,8 +121,88 @@ enum ExternalDisplayBench {
         }
     }
 
+    /// Isolated operations on the same data. Counts and timings overlap, so
+    /// these probes diagnose costs without adding any timers to the real path.
+    private static func measureComponents(repeats: Int) {
+        let rows = fixture(.mixed, count: 10000)
+        let timed = rows.filter { !$0.allDay }
+        let native = (0 ..< 2000).map { localID($0) }
+        let nativeKeys = native.map { Snapshot.opaqueID("import", $0) }
+        let local = Set(nativeKeys)
+        let visible = rows.filter { !local.contains($0.id) }
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: zone)!
+        var days = Set<Date>()
+        for event in timed {
+            var start = event.start
+            while start < event.end, let range = cal.dateInterval(of: .day, for: start), range.end > start {
+                days.insert(range.start)
+                start = range.end
+            }
+        }
+        let starts = days.sorted()
+        print("operation,count,repeats,first_ms,median_ms,worst_ms")
+        func measure<T>(_ name: String, _ count: Int, _ body: () -> T) {
+            let times = samples(repeats: repeats, perform: body)
+            let values = times.map { String(format: "%.3f", $0) }
+            print(([name, String(count), String(repeats)] + values).joined(separator: ","))
+        }
+        measure("dayIntervals", starts.count) {
+            starts.map { cal.dateInterval(of: .day, for: $0) }
+        }
+        measure("dateFields", starts.count) {
+            starts.map { cal.dateComponents([.year, .month, .day], from: $0) }
+        }
+        measure("offsetPairs", timed.count) {
+            timed.map { (cal.timeZone.secondsFromGMT(for: $0.start), cal.timeZone.secondsFromGMT(for: $0.end)) }
+        }
+        measure("nativeKeys", native.count) {
+            native.map { Snapshot.opaqueID("import", $0) }
+        }
+        measure("deduplicate", rows.count + nativeKeys.count) {
+            var seen = Set<String>(minimumCapacity: rows.count + nativeKeys.count)
+            for id in nativeKeys {
+                seen.insert(id)
+            }
+            for row in rows {
+                seen.insert(row.id)
+            }
+            return seen
+        }
+        func project() -> ExternalDisplayRows {
+            var result = ExternalDisplayRows()
+            for row in visible {
+                result.append(row, zone: zone)
+            }
+            return result
+        }
+        measure("projectVisible", visible.count, project)
+        let projection = project()
+        var imported = ImportedItems()
+        imported.events = native.map {
+            TimedEvent(id: $0, year: 2026, month: 6, day: 1, startHour: 9, endHour: 10, title: "Local", color: "green")
+        }
+        measure("replaceRows", projection.timed.count + projection.bands.count) {
+            imported.events.removeAll { $0.id.hasPrefix("external-") }
+            imported.bands.removeAll { $0.id.hasPrefix("external-") }
+            imported.events += projection.timed
+            imported.bands += projection.bands
+            return imported
+        }
+    }
+
     static func report(_ stage: String, _ scenario: Workload, count: Int, native: Int,
                        repeats: Int, perform: () -> Output) throws {
+        let times = samples(repeats: repeats, perform: perform)
+        // Generate the ordered row digest outside the measured work.
+        let output = perform()
+        let counts = [count, native, output.timed.count, output.bands.count, repeats].map(String.init)
+        let values = times.map { String(format: "%.3f", $0) }
+        let digest = try output.digest()
+        print(([stage, scenario.rawValue] + counts + values + [digest]).joined(separator: ","))
+    }
+
+    private static func samples<T>(repeats: Int, perform: () -> T) -> [Double] {
         let samples = (0 ... repeats).map { _ -> Double in
             let begin = DispatchTime.now().uptimeNanoseconds
             let output = perform()
@@ -127,12 +211,6 @@ enum ExternalDisplayBench {
             }
         }
         let sorted = samples.dropFirst().sorted()
-        // Generate the ordered row digest outside the measured work.
-        let output = perform()
-        let times = [samples[0], sorted[sorted.count / 2], sorted.last!]
-        let counts = [count, native, output.timed.count, output.bands.count, repeats].map(String.init)
-        let values = times.map { String(format: "%.3f", $0) }
-        let digest = try output.digest()
-        print(([stage, scenario.rawValue] + counts + values + [digest]).joined(separator: ","))
+        return [samples[0], sorted[sorted.count / 2], sorted.last!]
     }
 }
