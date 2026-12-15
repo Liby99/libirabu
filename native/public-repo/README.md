@@ -44,7 +44,7 @@
 
 The main branch can include changes ahead of the published downloads. The mobile app supports creating and editing events, deadlines, and dashboard notes. Open the More menu to search, jump to a day, undo a change, or switch calendars. The iPad layout adjusts as the window resizes.
 
-The Google and Microsoft integrations require your own installed-app client registrations and calendar permissions. Use Calendar accounts to select calendars and authorize changes. The provider login stays on that device. Private iCloud display copies require a signed build with the correct CloudKit container and schema. A connected device must refresh the calendar before other devices can see new changes.
+The Google and Microsoft integrations require [installed-app client registrations and calendar permissions](MagnifiCalKit/docs/provider-calendars.md). Use Calendar accounts to select calendars and authorize changes. The provider login stays on that device. Private iCloud display copies require a signed build with the correct CloudKit container and schema. A connected device must refresh the calendar before other devices can see new changes.
 
 Run the package tests from the repository root with `swift test --package-path MagnifiCalKit`. To run the isolated mobile UI tests, select the shared `MagnifiCalPhoneDebug` scheme and an iPhone or iPad simulator in Xcode. The UI tests use a throwaway synthetic calendar. See [the benchmark guide](MagnifiCalKit/bench/PHONE.md) for reproducible motion tests.
 
