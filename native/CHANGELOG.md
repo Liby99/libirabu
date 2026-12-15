@@ -58,6 +58,7 @@ each release.
 - Today’s column stays visible on phone launch even in the middle of a month.
 - Clicking the “now” marker centers the time shown on your calendar, even when the Mac is in a different time zone.
 - On a new device, MagnifiCal waits for the calendar list to finish downloading and keeps your iCloud Main calendar available.
+- Development installs on iPhone and iPad keep test edits separate from your TestFlight calendars.
 
 ### Improved
 - Returning to the app on iPhone or iPad no longer scans every calendar or writes a diagnostic report to Files.

@@ -124,7 +124,7 @@ public final class ProviderCalendarSession {
             return nil
         }
         #if DEBUG
-            let environment = "development"
+            let environment = PrefKeys.storePrefix + "development"
         #else
             let environment = "distribution"
         #endif
