@@ -253,12 +253,15 @@
                 tap("calendar-more")
                 tap("Calendars and sync")
                 tap("compare-calendars")
-                let code = app.descendants(matching: .any)["calendar-comparison-code"].firstMatch
+                // On iPad the underlying calendar remains visible behind the form sheet.
+                let report = app.descendants(matching: .any)["calendar-comparison-report"].firstMatch
+                XCTAssertTrue(report.waitForExistence(timeout: 6))
+                let code = report.descendants(matching: .any)["calendar-comparison-code"].firstMatch
                 XCTAssertTrue(code.waitForExistence(timeout: 6))
                 let value = try XCTUnwrap(code.value as? String)
                 XCTAssertEqual(value.filter(\.isHexDigit).count, 12)
-                XCTAssertFalse(app.staticTexts["Ferry transfer"].exists)
                 capture(name)
+                XCTAssertFalse(report.staticTexts["Ferry transfer"].exists)
                 app.navigationBars["Compare devices"].buttons.firstMatch.tap()
                 tap("Done")
                 return value

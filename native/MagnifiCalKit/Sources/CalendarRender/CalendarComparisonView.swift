@@ -127,6 +127,7 @@ public struct CalendarComparisonView: View {
             }
         }
         .formStyle(.grouped)
+        .accessibilityIdentifier("calendar-comparison-report")
     }
 
     private func row(_ group: CalendarComparison.Group) -> some View {

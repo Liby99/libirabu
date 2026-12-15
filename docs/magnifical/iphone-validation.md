@@ -22,6 +22,8 @@ For the rotation check, the four toolbar actions must remain on screen, hittable
 
 The city picker test sets the calendar to New York and enters a 9 a.m. meeting in Tokyo. The simulator showed 7 p.m. on the previous date in December. An initial search left the navigation bar hidden. The next run restored navigation but the title keyboard covered the converted time. The final test requires the keyboard to be gone and the conversion visible on screen, then checks the Tokyo source time after saving and reopening.
 
-The invitation check opens each Files sheet and dismisses it without saving. Independently, six synthetic message files were decoded with Python’s email parser and icalendar library. Both timed and all-day requests, updates and cancellations retained their Unicode subject, guest list, times, sequence and matching MIME and calendar bodies.
+The invitation check opens each Files sheet and dismisses it without saving. Independently, eight paired calendar and mail exports and twelve synthetic replies were decoded with Python’s email parser and icalendar library. Both timed and all-day requests, updates and cancellations retained their Unicode subject, guest list, times, sequence and matching MIME and calendar bodies.
 
 Live account behavior, real mail clients and device presentation timing are separate checks. The five [Duo layouts](duo.md) remain a design study.
+
+The 11-inch iPad Pro simulator passed the time-zone flow and Compare devices with a saved event and undo. Inspect only the comparison form in the accessibility tree. The iPad calendar stays visible on either side of the form. Share codes manually if the underlying calendar contains private details.
