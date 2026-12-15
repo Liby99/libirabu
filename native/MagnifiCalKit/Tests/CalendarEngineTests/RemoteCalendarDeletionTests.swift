@@ -63,11 +63,45 @@ final class RemoteCalendarDeletionTests: XCTestCase {
         XCTAssertEqual(engine.activeCalendarId, id)
         XCTAssertEqual(engine.dailyNote(day), "Unsent change")
         XCTAssertEqual(try ItemStore(calendarId: id).read()?.dailyNotes?[day], "Unsent change")
+        let receipt = engine.unsent
+        XCTAssertFalse(receipt.isEmpty)
+        engine.acknowledgeUploads(receipt)
+        XCTAssertEqual(engine.unsent, receipt, "A receipt from the removed zone cannot consume the last edit")
         try fm.removeItem(at: blocked)
         inbox.apply(to: engine)
         XCTAssertTrue(inbox.isEmpty)
         XCTAssertFalse(engine.syncMonitor.listDownloadBlocked)
         XCTAssertEqual(engine.activeCalendarId, CalendarRegistry.mainId)
+        XCTAssertEqual(try CalendarRecovery.available().map(\.name), ["Field work"])
+    }
+
+    func testNewerRemoteRowReleasesOnlyItsOwnUploadHold() throws {
+        let engine = CalendarEngine()
+        let id = try editing(engine)
+        let field = try XCTUnwrap(engine.activeCalendar)
+        let blocked = root.appendingPathComponent("calendar-recovery")
+        try Data([42]).write(to: blocked)
+        var inbox = RegistryInbox()
+        inbox.receive(upserts: [], deletes: [id])
+        inbox.apply(to: engine)
+        let receipt = engine.unsent
+        engine.switchCalendar(to: CalendarRegistry.mainId)
+        engine.beginSyncTracking()
+        engine.onLocalChange = { _, _ in }
+        engine.setDailyNote(day, "Another calendar")
+        engine.flushPendingEdits()
+        XCTAssertFalse(engine.unsent.isEmpty)
+        engine.acknowledgeUploads(engine.unsent)
+        XCTAssertTrue(engine.unsent.isEmpty)
+        try fm.removeItem(at: blocked)
+        inbox.receive(upserts: [field], deletes: [])
+        inbox.apply(to: engine)
+        XCTAssertTrue(inbox.isEmpty)
+        engine.switchCalendar(to: id)
+        XCTAssertEqual(engine.unsent, receipt)
+        engine.acknowledgeUploads(receipt)
+        XCTAssertTrue(engine.unsent.isEmpty)
+        XCTAssertTrue(try CalendarRecovery.available().isEmpty)
     }
 
     func testDelayedEditIsArchivedOnceThenRestoredUnderNewIdentity() throws {

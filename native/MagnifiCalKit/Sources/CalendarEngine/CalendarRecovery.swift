@@ -104,7 +104,7 @@ extension CalendarEngine {
         guard state.unsent?.isEmpty == false || !mirrors.pending.isEmpty ||
             (active && (!unsent.isEmpty || !externalMirrors.pending.isEmpty)) else { return }
         try CalendarRecovery.save(calendar, state: state, mirrors: mirrors)
-        syncMonitor.recoveryRevision &+= 1
+        syncMonitor.refreshCalendarRecoveries()
     }
 
     /// Only an explicit restore creates a new iCloud identity. Re-journal all
@@ -151,6 +151,6 @@ extension CalendarEngine {
 
     public func discardRecovery(_ recovery: CalendarRecovery) throws {
         try recovery.remove()
-        syncMonitor.recoveryRevision &+= 1
+        syncMonitor.refreshCalendarRecoveries()
     }
 }
