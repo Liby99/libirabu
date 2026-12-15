@@ -106,6 +106,18 @@
             XCTAssertFalse(app.buttons["invite-send"].exists)
             XCTAssertTrue(app.staticTexts["invite-preview"].label.contains("Meet by the pier."))
             capture("Invitation review")
+            for kind in ["calendar", "email"] {
+                tap("invite-export-" + kind)
+                let save = app.buttons["Save"].firstMatch
+                XCTAssertTrue(save.waitForExistence(timeout: 10))
+                capture("Export " + kind)
+                // The Files picker may open inside a folder. Dismiss the sheet
+                // without tapping the composer's Cancel button underneath it.
+                let start = save.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+                    .withOffset(CGVector(dx: -80, dy: 0))
+                start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 500)))
+                XCTAssertTrue(save.waitForNonExistence(timeout: 5))
+            }
             tap("invite-back")
             tap("Cancel")
             tap("Discard")
