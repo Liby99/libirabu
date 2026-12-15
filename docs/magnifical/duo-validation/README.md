@@ -54,6 +54,10 @@ In XCTest the same physical orientation can give a tall cover and a wide inner d
 
 Both hinge tests passed together after the layout changes, then passed again at `f80f422` alongside `testPagingBackAndForthAcrossNewYear`. That third test uses a synthetic all-day event from December 31, 2026 to January 2, 2027. It follows the same boundary forward and backward in Day, Week, Month and Year. The cover and inner display use different physical orientations for a landscape window.
 
+After a fresh simulator boot the [public app at b794bde](https://github.com/Liby99/magnifical/commit/b794bde3d05225bb53a7ee0926001092ca0cbda4) passed both hinge flows again in 110.66 seconds total. The QA simulator was shut down afterward.
+
+**Simulator startup warning.** On this Mac, `simctl bootstatus` reported `Data Migration Failed` on the original iOS 27.3 Duo and on a freshly created control Duo before MagnifiCal was installed. The control's system log attributed the failure to the migration progress window. The three plugin counters for crashes, watchdog timeouts and false returns were zero. The warning is still reproducible. Verify that the simulator launches the app and that the two tests actually run. A migration warning alone provides no evidence about calendar sync. The original QA simulator was preserved.
+
 ## Still to verify on hardware
 
 Check comfort near the camera and hinge, one-handed reach, VoiceOver focus, text selection, large text and dark mode. Interrupt a pinch or drag by folding. Repeat with a disposable signed development calendar while a second device edits it. Use a Release build for [frame pacing](../performance.md). Simulator screenshots demonstrate placement and continuity. They cannot establish physical display latency or iCloud delivery.
