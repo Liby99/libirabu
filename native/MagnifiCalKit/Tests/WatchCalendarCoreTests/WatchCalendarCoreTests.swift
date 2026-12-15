@@ -18,7 +18,7 @@ final class WatchCalendarCoreTests: XCTestCase {
         WatchCalendarDay(date: key, activity: activity, hasDetails: details, checkedAt: checked ? now : nil)
     }
     private func snapshot(_ events: [WatchCalendarEvent]? = nil, days: [WatchCalendarDay]? = nil,
-                          revision: UInt64 = 1, sender: String = "phone") -> WatchCalendarSnapshot {
+                          revision: UInt64 = 1, sender: String = "dev-phone") -> WatchCalendarSnapshot {
         WatchCalendarSnapshot(senderID: sender, scopeID: "cal", revision: revision, generatedAt: now,
                               timeZoneID: cal.timeZone.identifier, days: days ?? [day()], events: events ?? [current])
     }
@@ -80,23 +80,42 @@ final class WatchCalendarCoreTests: XCTestCase {
     }
 
     func testResetAndReplacementRejectLateContextsAfterRelaunch() throws {
-        var cache = WatchCalendarCache()
+        var cache = WatchCalendarCache(channel: .development)
         let first = try WatchCalendarWire.context(for: snapshot())
         XCTAssertTrue(try cache.receive(first, now: now))
         XCTAssertFalse(try cache.receive(first, now: now))
-        XCTAssertTrue(try cache.receive(WatchCalendarWire.reset(senderID: "phone", revision: 2), now: now))
+        XCTAssertTrue(try cache.receive(WatchCalendarWire.reset(senderID: "dev-phone", revision: 2), now: now))
         XCTAssertNil(cache.index)
-        cache = try WatchCalendarCache(restoring: cache.encoded(), now: now)
+        cache = try WatchCalendarCache(restoring: cache.encoded(), now: now, channel: .development)
         XCTAssertFalse(try cache.receive(first, now: now))
-        XCTAssertTrue(try cache.receive(WatchCalendarWire.context(for: snapshot(sender: "other")), now: now))
-        XCTAssertFalse(try cache.receive(WatchCalendarWire.reset(senderID: "phone", revision: 10), now: now))
+        XCTAssertTrue(try cache.receive(WatchCalendarWire.context(for: snapshot(sender: "dev-other")), now: now))
+        XCTAssertFalse(try cache.receive(WatchCalendarWire.reset(senderID: "dev-phone", revision: 10), now: now))
         XCTAssertNotNil(cache.index)
         XCTAssertTrue(cache.expire(at: now.addingTimeInterval(WatchCalendarIndex.retainFor)))
         XCTAssertNil(cache.index)
     }
 
+    func testDevelopmentAndDistributionContextsNeverCross() throws {
+        let development = WatchCalendarChannel.development
+        let distribution = WatchCalendarChannel.distribution
+        XCTAssertNotEqual(development.cacheDirectory, distribution.cacheDirectory)
+        var testCache = WatchCalendarCache(channel: development)
+        var liveCache = WatchCalendarCache(channel: distribution)
+        let dev = try WatchCalendarWire.context(for: snapshot())
+        let prod = try WatchCalendarWire.context(for: snapshot(sender: "prod-phone"))
+        XCTAssertTrue(try testCache.receive(dev, now: now))
+        XCTAssertTrue(try liveCache.receive(prod, now: now))
+        XCTAssertThrowsError(try testCache.receive(prod, now: now))
+        XCTAssertThrowsError(try liveCache.receive(dev, now: now))
+        XCTAssertThrowsError(try liveCache.receive(WatchCalendarWire.reset(senderID: "dev-phone", revision: 4), now: now))
+        XCTAssertThrowsError(try WatchCalendarCache(restoring: testCache.encoded(), now: now, channel: distribution))
+        XCTAssertThrowsError(try WatchCalendarCache(restoring: liveCache.encoded(), now: now, channel: development))
+        XCTAssertEqual(testCache.index?.snapshot.senderID, "dev-phone")
+        XCTAssertEqual(liveCache.index?.snapshot.senderID, "prod-phone")
+    }
+
     func testInvalidEnvelopeCannotDisplaceGoodCopy() throws {
-        var cache = WatchCalendarCache()
+        var cache = WatchCalendarCache(channel: .development)
         let good = try WatchCalendarWire.context(for: snapshot())
         try cache.receive(good, now: now)
         var invalid = good

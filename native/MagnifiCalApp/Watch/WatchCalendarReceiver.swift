@@ -5,6 +5,11 @@ import WatchCalendarCore
 
 /// All decoding, indexing and protected file I/O happen outside Crown interaction.
 private actor WatchCalendarStore {
+    #if DEBUG
+    private let channel: WatchCalendarChannel = .development
+    #else
+    private let channel: WatchCalendarChannel = .distribution
+    #endif
     private var cache: WatchCalendarCache?
 
     func load(context: Data?, now: Date) -> WatchCalendarIndex? {
@@ -12,16 +17,19 @@ private actor WatchCalendarStore {
         guard var directory = manager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
             return nil
         }
-        directory.appendPathComponent("WatchCalendar", isDirectory: true)
+        directory.appendPathComponent(channel.cacheDirectory, isDirectory: true)
         let file = directory.appendingPathComponent("Calendar.plist")
+        var changed = false
         if cache == nil {
             if let bytes = try? Data(contentsOf: file) {
-                cache = try? WatchCalendarCache(restoring: bytes, now: now)
+                cache = try? WatchCalendarCache(restoring: bytes, now: now, channel: channel)
+                // A restored expired record must also lose its title data on disk.
+                changed = cache?.index == nil
             }
-            if cache == nil { cache = WatchCalendarCache() }
+            if cache == nil { cache = WatchCalendarCache(channel: channel) }
         }
 
-        var changed = cache?.expire(at: now) == true
+        changed = cache?.expire(at: now) == true || changed
         if let context {
             do {
                 guard let values = try PropertyListSerialization.propertyList(from: context, format: nil)
