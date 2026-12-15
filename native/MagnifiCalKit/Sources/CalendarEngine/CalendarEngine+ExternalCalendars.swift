@@ -50,18 +50,28 @@ extension CalendarEngine {
     func refreshExternalDisplay() {
         imported.events.removeAll { $0.id.hasPrefix("external-") }
         imported.bands.removeAll { $0.id.hasPrefix("external-") }
-        let native = Set((imported.events.map(\.id) + imported.bands.map(\.id)).map {
-            ExternalCalendarSnapshot.opaqueID("import", $0)
-        })
-        var rows = ExternalDisplayRows()
-        var seen = Set<String>()
-        for source in externalSnapshots {
-            for event in source.events where !native.contains(event.id) && seen.insert(event.id).inserted {
-                rows.append(event, zone: mainTz)
+        let sources = externalSnapshots
+        let count = sources.reduce(0) { $0 + $1.events.count }
+        if count > 0 {
+            // Native rows take precedence. One set also deduplicates the remaining
+            // provider occurrences, preserving first-seen order across all sources.
+            var seen = Set<String>(minimumCapacity: imported.events.count + imported.bands.count + count)
+            for event in imported.events {
+                seen.insert(ExternalCalendarSnapshot.opaqueID("import", event.id))
             }
+            for band in imported.bands {
+                seen.insert(ExternalCalendarSnapshot.opaqueID("import", band.id))
+            }
+            let zone = DeadlineTZ.concrete(mainTz)
+            var rows = ExternalDisplayRows()
+            for source in sources {
+                for event in source.events where seen.insert(event.id).inserted {
+                    rows.append(event, zone: zone)
+                }
+            }
+            imported.events += rows.timed
+            imported.bands += rows.bands
         }
-        imported.events += rows.timed
-        imported.bands += rows.bands
         caches.editGen &+= 1
         caches.deadlineGen &+= 1
         chrome.contentRevision &+= 1
@@ -93,41 +103,110 @@ struct ExternalDisplayRows {
     var timed: [TimedEvent] = []
     var bands: [BandEvent] = []
 
-    mutating func append(_ row: ExternalCalendarSnapshot.Event, zone: String) {
-        guard row.start < row.end else { return }
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = row.allDay ? .gmt : TimeZone(identifier: DeadlineTZ.iana(zone)) ?? .gmt
-        var start = row.start
-        let end = row.end
-        while start < end {
-            let c = cal.dateComponents([.year, .month, .day, .hour, .minute, .second], from: start)
-            guard let y = c.year, let month = c.month, let day = c.day else { return }
-            let suffix = start == row.start ? "" : "-\(y)-\(month)-\(day)"
-            let id = row.boxID + suffix
-            if row.allDay {
-                guard let limit = cal.date(from: DateComponents(year: y + 1, month: 1, day: 1)) else { return }
-                let next = min(end, limit)
-                guard next > start else { return }
-                let length = cal.dateComponents([.day], from: start, to: next).day ?? 1
-                bands.append(BandEvent(id: id, year: y, month: month - 1, track: 0, startDay: day,
-                                       endDay: day + max(0, length - 1), title: row.title, color: row.color))
-                start = next
+    /// A local clock reading, independent of the length of the particular day.
+    /// Resolve the GMT offset at each endpoint, even when both are on the same date.
+    private struct Clock {
+        let dayKey: Double
+        let hour: Double
+
+        init(_ instant: Date, calendar: Calendar) {
+            let offset = calendar.timeZone.secondsFromGMT(for: instant)
+            let utc = instant.timeIntervalSinceReferenceDate
+            let wall = utc + Double(offset)
+            dayKey = floor(wall / 86400)
+            // Whole-second timestamps can be decomposed without an ICU calendar
+            // query. Keep the same hour + minute + second evaluation order.
+            let h, m, s: Int
+            if utc.rounded() == utc, let seconds = Int(exactly: wall - dayKey * 86400) {
+                h = seconds / 3600
+                m = seconds / 60 % 60
+                s = seconds % 60
             } else {
-                guard let midnight = cal.dateInterval(of: .day, for: start)?.end, midnight > start else { return }
-                let next = min(end, midnight)
-                let from = Self.hour(c)
-                let to = next == midnight ? 24 : Self.hour(cal.dateComponents([.hour, .minute, .second], from: next))
-                // A fall-back clock can repeat a wall hour. Preserve a visible duration in that hour.
-                let until = to > from ? to : min(24, from + next.timeIntervalSince(start) / 3600)
-                timed.append(TimedEvent(id: id, year: y, month: month - 1, day: day,
-                                        startHour: from, endHour: until, title: row.title,
-                                        color: row.color, anchorTz: DeadlineTZ.concrete(zone)))
-                start = next
+                let fields = calendar.dateComponents([.hour, .minute, .second], from: instant)
+                h = fields.hour ?? 0
+                m = fields.minute ?? 0
+                s = fields.second ?? 0
             }
+            hour = Double(h) + Double(m) / 60 + Double(s) / 3600
         }
     }
 
-    private static func hour(_ c: DateComponents) -> Double {
-        Double(c.hour ?? 0) + Double(c.minute ?? 0) / 60 + Double(c.second ?? 0) / 3600
+    private struct Day {
+        let year, month, day: Int
+        let bounds: DateInterval
+    }
+
+    // These tables live for one refresh only. A wall day is just a lookup key.
+    // Foundation supplies the real boundaries, including short and long days.
+    private var days: [Double: Day] = [:]
+    private var yearEnds: [Int: Date] = [:]
+    private var anchor: String?
+    private var local = Calendar(identifier: .gregorian)
+    private static let floating: Calendar = {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = .gmt
+        return cal
+    }()
+
+    private mutating func day(containing start: Date, key: Double) -> Day? {
+        if let day = days[key], day.bounds.start <= start, start < day.bounds.end {
+            return day
+        }
+        let c = local.dateComponents([.year, .month, .day], from: start)
+        guard let y = c.year, let m = c.month, let d = c.day,
+              let interval = local.dateInterval(of: .day, for: start), interval.end > start else { return nil }
+        let day = Day(year: y, month: m, day: d, bounds: interval)
+        days[key] = day
+        return day
+    }
+
+    mutating func append(_ row: ExternalCalendarSnapshot.Event, zone: String) {
+        guard row.start < row.end else { return }
+        if row.allDay {
+            return appendFloating(row)
+        }
+        let zone = DeadlineTZ.concrete(zone)
+        if anchor != zone {
+            anchor = zone
+            local.timeZone = TimeZone(identifier: DeadlineTZ.iana(zone)) ?? .gmt
+            days.removeAll(keepingCapacity: true)
+        }
+        var start = row.start
+        while start < row.end {
+            let clock = Clock(start, calendar: local)
+            guard let d = day(containing: start, key: clock.dayKey) else { return }
+            let next = min(row.end, d.bounds.end)
+            let from = clock.hour
+            let to = next == d.bounds.end ? 24 : Clock(next, calendar: local).hour
+            // A fall-back clock can repeat a wall hour. Preserve a visible duration in that hour.
+            let until = to > from ? to : min(24, from + next.timeIntervalSince(start) / 3600)
+            let id = start == row.start ? row.boxID : row.boxID + "-\(d.year)-\(d.month)-\(d.day)"
+            timed.append(TimedEvent(id: id, year: d.year, month: d.month - 1, day: d.day,
+                                    startHour: from, endHour: until, title: row.title,
+                                    color: row.color, anchorTz: zone))
+            start = next
+        }
+    }
+
+    private mutating func appendFloating(_ row: ExternalCalendarSnapshot.Event) {
+        var start = row.start
+        while start < row.end {
+            let c = Self.floating.dateComponents([.year, .month, .day], from: start)
+            guard let y = c.year, let month = c.month, let day = c.day else { return }
+            if yearEnds[y] == nil {
+                yearEnds[y] = Self.floating.date(from: DateComponents(year: y + 1, month: 1, day: 1))
+            }
+            guard let limit = yearEnds[y] else { return }
+            let next = min(row.end, limit)
+            guard next > start else { return }
+            // Floating GMT dates have fixed-length days. Preserve the calendar
+            // calculation for legacy spans containing a partial day.
+            let span = next.timeIntervalSince(start) / 86400
+            let length = Int(exactly: span) ?? Self.floating.dateComponents([.day], from: start, to: next).day ?? 1
+            let id = start == row.start ? row.boxID : row.boxID + "-\(y)-\(month)-\(day)"
+            bands.append(BandEvent(id: id, year: y, month: month - 1, track: 0, startDay: day,
+                                   endDay: day + max(0, length - 1), title: row.title, color: row.color))
+            start = next
+        }
     }
 }

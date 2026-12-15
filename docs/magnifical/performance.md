@@ -99,3 +99,73 @@ swift test -j 2 --filter 'PinchReversalTests|PhoneBenchTests|TouchViewportTests|
 
 The headless tests check geometry. Use `bench-pinch-interrupt` on a physical display
 to verify live movement during the release and the absence of a visible jump.
+
+## Preparing external calendar rows on the main actor
+
+The benchmark starts after synthetic snapshots have arrived in memory. It measures
+the time until `refreshExternalDisplay()` returns on the main actor, including removal
+of the prior projection, native precedence, deduplication, splitting, installing
+the new rows and triggering invalidation. No window or observer is attached.
+Network requests, disk access, fixture setup, output hashing and drawing are excluded.
+The `project` rows in the [recorded results](external-display-runs.csv) time just the
+conversion of provider events into ordered timed and all-day rows.
+
+The first change (`81c1745`) reuses Gregorian day boundaries within one refresh,
+shares one set for native precedence and provider deduplication, and skips hashing
+local IDs when the final external source disappears. The second (`5313932`) reuses
+the calendar date for each local day. It looks up the zone offset independently
+at each whole-second endpoint and preserves the original floating-point order.
+Foundation still supplies actual day boundaries and fractional-second readings.
+Only floating all-day dates use fixed 24-hour days for exact spans. Neither change
+introduces a background queue or a cache that survives a refresh.
+
+The following **full refresh times are milliseconds** on the M4 Max Mac above,
+using Apple Swift 6.3.3 and a Release build. Each capture measured the first call
+then 11 warm calls. The table takes the median of three warm medians per revision
+and reports the slowest warm call in all three final captures. The intermediate
+revision in the CSV has one capture. Other development tasks were running.
+
+| Fixture | External | Native | Before `9a5adf5` | After `5313932` | Worst after |
+|---|---:|---:|---:|---:|---:|
+| Dense | 1,000 | 0 | 2.575 | 1.063 | 1.461 |
+| Dense | 5,000 | 0 | 12.637 | 2.573 | 3.201 |
+| Dense | 10,000 | 0 | 25.856 | 4.804 | 5.430 |
+| Overnight | 10,000 | 0 | 36.971 | 6.456 | 6.982 |
+| Repeated hour | 10,000 | 0 | 24.866 | 3.797 | 4.394 |
+| All day | 10,000 | 0 | 17.548 | 4.625 | 5.247 |
+| Mixed | 1,000 | 200 | 2.556 | 1.837 | 2.030 |
+| Mixed | 5,000 | 1,000 | 12.677 | 5.962 | 6.276 |
+| Mixed | 10,000 | 2,000 | 25.883 | 8.737 | 9.700 |
+| Native only | 0 | 10,000 | 6.364 | 0.180 | 0.211 |
+
+Projection alone took 23.143 of the initial 25.856 ms for the densest timed case.
+It fell to 3.559 ms. The largest mixed refresh still exceeds the 8.33 ms interval
+at 120 Hz before rendering begins. Profile this case during a live pinch on a
+physical device, including any subsequent layout and SwiftUI invalidation.
+These CPU timings cannot establish delivered frame rates.
+
+The time zone is America/New_York. Dense meetings cover one year. A quarter of
+the overnight meetings end exactly at midnight and the rest continue to 01:30,
+producing 17,500 timed rows. The repeated-hour case runs from 01:45 EDT to 01:15
+EST on November 1, 2026. All-day spans last one to seven days and split at year
+boundaries. The mixed fixture spans five years, adds one native event for every
+five provider rows and deliberately shadows 10% of provider IDs with native ones.
+
+All 19 ordered output digests matched across every capture. Each digest covers the
+complete JSON-encoded timed and band arrays with sorted object keys. The 51 focused
+tests included 108 comparisons to Foundation across nine zone settings, plus
+duplicate removal, selection, invalidation and time-zone changes. The suite includes
+the skipped day in Samoa, a 30-minute transition on Lord Howe Island, absent
+midnight in São Paulo, dates before 2001 and partial seconds.
+
+From `native/MagnifiCalKit`, run the first command on each revision in a separate
+checkout, substituting a distinct output filename. The wrapper builds the two
+Release modules with at most two jobs and links their SwiftPM objects. It uses a
+disposable home and store. Compare the ordered counts and digests before reading
+timings. Use Bash or Zsh for the process substitution.
+
+```sh
+RUNS=11 ./scripts/bench-external-display.sh > /tmp/display-after.csv
+diff -u <(cut -d, -f1-6,11 /tmp/display-before.csv) <(cut -d, -f1-6,11 /tmp/display-after.csv)
+swift test -j 2 --filter 'ExternalDisplayTests|ExternalMirrorTests|ClockTransitionTests|YearBoundaryTests|ICSTimezoneTests|TimezoneTests|AnchorTZTests|ProviderCoverageTests|SearchCoverageTests'
+```
