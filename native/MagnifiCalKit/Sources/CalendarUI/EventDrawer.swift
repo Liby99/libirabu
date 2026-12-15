@@ -1048,13 +1048,13 @@ struct EventDrawer: View {
             Spacer(minLength: 6)
             // Reveal the event back in its source calendar (Calendar.app deep link / Google
             // Calendar web link) — only when we can still derive the original's identity.
-            if id.hasPrefix("external-") {
+            if engine.isProviderEvent(id) {
                 Button { showProviderEditor = true } label: {
                     Label("Edit original", systemImage: "pencil")
                 }
                 .help(prov?.editHelp ?? "Check access to this calendar")
                 .sheet(isPresented: $showProviderEditor, onDismiss: { load() }) {
-                    ProviderEventEditor(engine: engine, boxID: id)
+                    ProviderEventEditor(engine: engine, boxID: sourceId(of: id))
                 }
             } else if let prov, let url = prov.editURL {
                 Button { NSWorkspace.shared.open(url) } label: {

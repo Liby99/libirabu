@@ -2,6 +2,10 @@ import CalendarGeometry
 import Foundation
 
 extension CalendarEngine {
+    public func isProviderEvent(_ id: String) -> Bool {
+        providerCalendars.provenance(sourceId(of: id)) != nil
+    }
+
     /// Install the display layer before provider checks or CloudKit startup.
     /// A cold launch with no network or provider login still has complete data.
     func restoreExternalCalendars() {

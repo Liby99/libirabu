@@ -25,6 +25,7 @@
 		CAC4ABF36AEB7EF351499FC5 /* PhoneMarkdown.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68DD47469E613D4977772E11 /* PhoneMarkdown.swift */; };
 		D9E1CF5F081D51457C818F44 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 5D0057A7F5A522D5C2B2A4CF /* Sparkle */; };
 		E8D37545805E6F4F51BD68E5 /* SyncHarnessView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D7BA89EFFCB313E8AB4019E /* SyncHarnessView.swift */; };
+		EF09419B9E7F080DE475460A /* TabletLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 274DF779C9DC6EAA284933FF /* TabletLayoutTests.swift */; };
 		F5D346FBFA87460E65F40852 /* PhoneDashboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0904345815835E73B7AA45CA /* PhoneDashboard.swift */; };
 /* End PBXBuildFile section */
 
@@ -41,6 +42,7 @@
 /* Begin PBXFileReference section */
 		0904345815835E73B7AA45CA /* PhoneDashboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneDashboard.swift; sourceTree = "<group>"; };
 		0D7BA89EFFCB313E8AB4019E /* SyncHarnessView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncHarnessView.swift; sourceTree = "<group>"; };
+		274DF779C9DC6EAA284933FF /* TabletLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabletLayoutTests.swift; sourceTree = "<group>"; };
 		37055FE5EA491AC959563A76 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		4E3639CD4B532E23F08B37DC /* CalendarPhone.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = CalendarPhone.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		58D24873CB84E8C3237EB20C /* MobileControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileControls.swift; sourceTree = "<group>"; };
@@ -96,6 +98,7 @@
 			isa = PBXGroup;
 			children = (
 				630FD81BED7766FBCC621D75 /* CalendarFlowTests.swift */,
+				274DF779C9DC6EAA284933FF /* TabletLayoutTests.swift */,
 			);
 			path = MobileUITests;
 			sourceTree = "<group>";
@@ -299,6 +302,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				6072F41FB3F9E3A299DC2D69 /* CalendarFlowTests.swift in Sources */,
+				EF09419B9E7F080DE475460A /* TabletLayoutTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

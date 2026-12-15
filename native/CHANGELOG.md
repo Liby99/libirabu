@@ -19,6 +19,7 @@ each release.
 ## [Unreleased]
 
 ### Added
+- Connect Google Calendar or Microsoft Outlook from Calendar accounts. Choose calendars to display and create, edit or delete supported events with write access.
 - A complete provider-calendar refresh can now travel through private iCloud as a read-only display copy. Other devices can search events offline without the provider credentials, and a late refresh cannot undo a deliberate removal.
 - On iPhone and iPad, create and edit timed events, all-day spans, deadlines and recurring series. Confirm which occurrences to delete and undo a change from More.
 - Edit dashboard notes, add attachments, search events, jump to dates, switch calendars and check sync status from the mobile toolbar.

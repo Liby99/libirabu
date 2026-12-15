@@ -98,6 +98,7 @@ struct MobileCalendars: View {
     @Environment(\.dismiss) private var dismiss
     @State private var status: ICloudStatus?
     @State private var creating = false
+    @State private var showProviders = false
     @State private var name = ""
     @AppStorage("cc.fpsHUD") private var frameRate = false
 
@@ -128,6 +129,17 @@ struct MobileCalendars: View {
                     }
                     Button { creating = true } label: { Label("New calendar", systemImage: "plus") }
                 }
+                Section("Calendar accounts") {
+                    Button { showProviders = true } label: {
+                        Label("Google and Microsoft calendars", systemImage: "person.crop.circle.badge.plus")
+                    }
+                    .accessibilityIdentifier("provider-accounts")
+                    if engine.syncMonitor.externalStoreError {
+                        Label("A display copy couldn’t be read or saved. The previous copy is still in use.",
+                              systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 Section("iCloud") {
                     LabeledContent("Account", value: statusLabel)
                     if let date = engine.syncMonitor.lastSyncedAt, engine.syncMonitor.cloudEnabled {
@@ -154,6 +166,7 @@ struct MobileCalendars: View {
                 }
             }
             .navigationTitle("Calendars")
+            .sheet(isPresented: $showProviders) { ProviderCalendarsView(engine: engine) }
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .task { status = CalendarEngine.isDemoMode ? .localOnly : await CalendarEngine.iCloudStatus() }
             .alert("New calendar", isPresented: $creating) {

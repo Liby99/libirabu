@@ -77,6 +77,15 @@
             XCTAssertTrue(app.buttons["new-event"].waitForExistence(timeout: 5))
         }
 
+        func testProviderAccountsStayDisabledInDemo() {
+            tap("calendar-more")
+            tap("Calendars and sync")
+            tap("provider-accounts")
+            XCTAssertTrue(app.navigationBars["Calendar accounts"].waitForExistence(timeout: 5))
+            XCTAssertFalse(app.buttons["Sign in"].exists)
+            capture("Offline accounts")
+        }
+
         func testDashboardNote() {
             tap("dashboard")
             tap("NOTE")

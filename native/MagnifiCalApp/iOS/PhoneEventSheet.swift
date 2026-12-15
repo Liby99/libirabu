@@ -14,6 +14,7 @@ struct PhoneEventSheet: View {
     @State private var removing: CalendarEntryDraft?
     @State private var problem: String?
     @State private var hasSaved = false
+    @State private var providerEditor = false
 
     var body: some View {
         let _ = engine.noteEdits.gen
@@ -35,6 +36,11 @@ struct PhoneEventSheet: View {
                             Button(local.recurrence == nil ? "Edit" : "Edit series") { editing = local }
                                 .buttonStyle(.bordered)
                                 .accessibilityIdentifier("entry-edit")
+                        }
+                        if engine.isProviderEvent(boxId) {
+                            Button("Edit original") { providerEditor = true }
+                                .buttonStyle(.bordered)
+                                .accessibilityIdentifier("edit-original")
                         }
                         Button("Done", systemImage: "checkmark") { dismiss() }
                             .labelStyle(.iconOnly)
@@ -110,6 +116,11 @@ struct PhoneEventSheet: View {
             }
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .sheet(isPresented: $providerEditor, onDismiss: {
+            if !engine.itemExists(sourceId(of: boxId)) { dismiss() }
+        }) {
+            ProviderEventEditor(engine: engine, boxID: sourceId(of: boxId))
         }
         .sheet(item: $editing, onDismiss: {
             if hasSaved {
@@ -201,7 +212,7 @@ struct PhoneEventSheet: View {
         // Provenance from the display badges (imported / AI-created / recurrence ghost).
         let badges = engine.viewEventBadges()[boxId] ?? engine.viewBandBadges()[boxId] ?? []
         if badges.contains(.imported) {
-            d.provenance = "Imported from an external calendar"
+            d.provenance = engine.importedProvenance(boxId)?.label ?? "External calendar"
             d.provenanceIcon = "square.and.arrow.down"
         } else if badges.contains(.ai) {
             d.provenance = "Created by the AI assistant"
