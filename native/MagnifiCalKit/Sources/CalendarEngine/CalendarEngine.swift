@@ -250,7 +250,12 @@ public final class CalendarEngine {
     /// The user's calendar DATA — the single mutable source of truth that edits mutate, undo
     /// snapshots, and the sync layer persists. (Historically the flat `items.events`/`items.bands`/
     /// `items.deadlines` fields; composed here so the engine's state has visible structure.)
-    public internal(set) var items = CalendarItems()
+    public internal(set) var items = CalendarItems() {
+        didSet { itemMutation &+= 1 }
+    }
+    /// Count raw writes as well as committed edits. A compound update can
+    /// modify items several times before advancing the display generation.
+    private(set) var itemMutation = 0
 
     /// Derived-display caches + invalidation generations (see DisplayCaches).
     var caches = DisplayCaches()
