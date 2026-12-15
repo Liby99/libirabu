@@ -35,7 +35,11 @@ struct PhoneDriverLayer: View {
             // swaps the moment a zoom begins.
             switch engine.chrome.level {
             case 0: PhoneYearDriver(engine: engine, vp: vp)
-            case 1: PhoneMonthDriver(engine: engine, vp: vp)
+            case 1:
+                // Each year has its own 12-page strip. A settling drag on the
+                // previous strip must never move the new year to November.
+                PhoneMonthDriver(engine: engine, vp: vp)
+                    .id(engine.chrome.year)
             case 2:
                 PhoneWeekDriver(engine: engine, vp: vp, frozen: frozen)
                     .id(engine.chrome.year * 12 + engine.chrome.focus)

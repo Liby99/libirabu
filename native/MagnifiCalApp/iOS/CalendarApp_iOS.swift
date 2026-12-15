@@ -40,11 +40,8 @@ struct CalendarPhoneApp: App {
             Self.stageBenchPayload()
         }
 
-        // Constructing the engine kicks off CloudKit sync (see enableCloudSyncIfEntitled →
-        // CloudSync.startIfAccountAvailable). Cross-year flips are off on the phone for now:
-        // the month pager rubber-bands at Jan/Dec instead of flipping into the neighbor year
-        // (the year view's own flip is disabled in PhoneYearDriver by never arming its
-        // overscroll gesture).
+        // Keep the engine's edge gestures. Only a deliberate pull past the
+        // last page should change the month or year.
         let e = CalendarEngine()
         #if DEBUG && targetEnvironment(simulator)
             if CalendarEngine.isDemoMode, ProcessInfo.processInfo.environment["CC_BENCH_PAYLOAD"] == "recovery" {
@@ -56,9 +53,6 @@ struct CalendarPhoneApp: App {
                 precondition(e.applyRemoteCalendars(upserts: [], deletes: [old]))
             }
         #endif
-        e.monthYearFlipEnabled = false
-        e.weekMonthFlipEnabled = false // week window rubber-bands at month edges, no silent month change
-        e.dayMonthFlipEnabled = false // day paging rubber-bands at day 1 / last day, same policy
         e.maxZ = 3 // pinch zoom reaches every level — all four touch drivers are mounted
         e.hasDailyDashboard = false // no dashboard webview → day view is a full-width day column
         _engine = State(initialValue: e)

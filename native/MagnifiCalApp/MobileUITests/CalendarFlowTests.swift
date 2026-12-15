@@ -365,6 +365,58 @@
             }
         #endif
 
+        func testPagingBackAndForthAcrossNewYear() throws {
+            app.terminate()
+            app.launchEnvironment["CC_BENCH_PAYLOAD"] = "display-copies"
+            app.launch()
+            defer { XCUIDevice.shared.orientation = .portrait }
+            XCUIDevice.shared.orientation = .landscapeLeft
+            XCTAssertTrue(app.buttons["new-event"].waitForExistence(timeout: 15))
+            find("Winter crossing")
+            tap("entry-done")
+            let viewport = app.otherElements["calendar.viewport"].firstMatch
+            let day = app.descendants(matching: .any)["calendar.day"].firstMatch
+            let month = app.buttons["calendar.month"].firstMatch
+            let week = app.buttons["calendar.week"].firstMatch
+            func drag(forward: Bool, vertical: Bool = false) {
+                func point(_ t: CGFloat) -> XCUICoordinate {
+                    viewport.coordinate(withNormalizedOffset: vertical
+                        ? CGVector(dx: 0.62, dy: t) : CGVector(dx: t, dy: 0.50))
+                }
+                let a = point(0.80), b = point(0.16)
+                (forward ? a : b).press(forDuration: 0.12, thenDragTo: forward ? b : a)
+            }
+            func expect(_ label: String, number: String? = nil,
+                        file: StaticString = #filePath, line: UInt = #line) {
+                XCTAssertTrue(month.wait(for: \.label, toEqual: label, timeout: 5), file: file, line: line)
+                if let number {
+                    XCTAssertTrue(day.wait(for: \.label, toEqual: number, timeout: 5), file: file, line: line)
+                }
+            }
+            XCTAssertTrue(viewport.waitForExistence(timeout: 6))
+            capture("Before midnight crossing")
+            expect("December", number: "Thursday, 31")
+            drag(forward: true)
+            expect("January", number: "Friday, 1")
+            capture("January day")
+            drag(forward: false)
+            expect("December", number: "Thursday, 31")
+            week.tap()
+            XCTAssertTrue(day.waitForNonExistence(timeout: 5))
+            drag(forward: true)
+            expect("January")
+            capture("January week")
+            drag(forward: false)
+            expect("December")
+            month.tap()
+            XCTAssertTrue(week.waitForNonExistence(timeout: 5))
+            drag(forward: true, vertical: true)
+            expect("January")
+            capture("January month")
+            drag(forward: false, vertical: true)
+            expect("December")
+        }
+
         func testPhoneRotationPreservesDraftAndControls() throws {
             try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "Requires an iPhone destination")
             defer { XCUIDevice.shared.orientation = .portrait }
