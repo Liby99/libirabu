@@ -177,6 +177,7 @@
 				85B4F75192D8C87068B52181 /* Sources */,
 				CBF484862A33475B0C3EDB97 /* Resources */,
 				ED3FFAE6BF62E2B08F5A8D35 /* Frameworks */,
+				FCBAC8A80D760599F25FD617 /* Identify local Debug build */,
 			);
 			buildRules = (
 			);
@@ -199,6 +200,7 @@
 				430BFD1D1C19025AEC0A2C1D /* Sources */,
 				D968358A738AEFEF6997E4F6 /* Resources */,
 				66E3A83FAB075D82734E1D63 /* Frameworks */,
+				4742AEF71A8235E8A49E9105 /* Identify local Debug build */,
 			);
 			buildRules = (
 			);
@@ -279,6 +281,47 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		4742AEF71A8235E8A49E9105 /* Identify local Debug build */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Identify local Debug build";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "/bin/sh \"$SRCROOT/scripts/debug-revision.sh\"";
+		};
+		FCBAC8A80D760599F25FD617 /* Identify local Debug build */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Identify local Debug build";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "/bin/sh \"$SRCROOT/scripts/debug-revision.sh\"";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		430BFD1D1C19025AEC0A2C1D /* Sources */ = {

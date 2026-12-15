@@ -22,6 +22,10 @@ targets:
   CalendarApp:
     type: application
     platform: macOS
+    postBuildScripts: &debugRevision
+      - name: Identify local Debug build
+        script: /bin/sh "$SRCROOT/scripts/debug-revision.sh"
+        basedOnDependencyAnalysis: false
     sources:
       - path: Sources
       - path: Assets.xcassets
@@ -73,6 +77,7 @@ targets:
   CalendarPhone:
     type: application
     platform: iOS
+    postBuildScripts: *debugRevision
     sources:
       - path: iOS
       - path: Assets.xcassets   # shared iconset (iOS uses the single-size 1024 entry)

@@ -22,7 +22,7 @@ The central interaction is the same on every screen. A year of plans becomes a m
 
 ## Working and publishing
 
-[Install MagnifiCal on iPhone and iPad](install.md) for development or TestFlight.
+[Try the Mac build and check sync across devices](TRY-IT.md). [Install MagnifiCal on iPhone and iPad](install.md) for development or TestFlight.
 
 - Develop in this private repository, on topic branches with separate worktrees where useful. Make small commits as progress lands, push the branches and merge tested work back to `main`. Record user-visible changes under Unreleased in [the private changelog](../../native/CHANGELOG.md).
 - The [public GPLv3 source](https://github.com/Liby99/magnifical) has its own history in the sibling checkout `../magnifical`. For major changes, check for upstream contributions and uncommitted files first. Run [the exporter](../../native/scripts/export-public-repo.sh) into a clean isolated clone, inspect deletions and new files, build and test there, then commit and push the reviewed public subset. The script mirrors with `--delete`. Never copy the monorepo or real calendar payloads. Preserve LICENSE, public contributions and .git.

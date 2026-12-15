@@ -29,6 +29,7 @@ each release.
 - Edit dashboard notes, add attachments, search events, jump to dates, switch calendars and check sync status from the mobile toolbar.
 - Invite guests to a saved event with a custom message. Review and export .ics or .eml files, or use your own outgoing mail service for invitations, updates and cancellations.
 - Choose Refresh by year for a connected Google or Outlook calendar to preview and load earlier or later events. Your saved copy stays visible until every page arrives.
+- See the Git revision of a development build in Account on Mac or Calendars and sync on iPhone and iPad. Try a fresh sample calendar with the Mac preview script.
 
 ### Fixed
 - A tap on a dashboard task can be undone. If a synced edit moves a different task into its place, the dashboard refreshes without checking the wrong line.

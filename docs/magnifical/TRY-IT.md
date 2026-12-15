@@ -1,0 +1,35 @@
+# Trying MagnifiCal
+
+**Start on your Mac.** The calendar canvas and gestures should feel familiar. The clearest new features are in Settings, the event drawer and the mobile editor. A worktree is a separate checkout. When a change reaches `main`, the usual project includes it on the next build. A running copy keeps its old code.
+
+## Which build do I want?
+
+| Goal | Launch | What to expect |
+| --- | --- | --- |
+| Try the Mac UI with fictional events | From the private repository root, run `native/scripts/preview-mac.sh` in Terminal. Quit any other copy with ⌘Q first. | The first run builds the app. Each run uses a fresh calendar. Cloud sync and background imports are off. The clock marker stays at 4 pm. Calendar changes stay in this temporary folder. |
+| Test development sync | Open [MagnifiCalApp.xcodeproj](../../native/MagnifiCalApp/MagnifiCalApp.xcodeproj) from `libirabu` in Xcode. Select **MagnifiCalDebug → My Mac**, then ⌘R. Use [MagnifiCalPhoneDebug](install.md) for your iPhone and iPad. | Use the same test iCloud account and the same calendar on each signed device. An empty development calendar can be normal on first launch. Remove any demo environment variables. |
+| Use existing production calendars | Open the installed Mac app or a distributed TestFlight build. | These receive updates separately. Check that everything has synced before replacing an installed app with a Debug build. Keep the old app data if you have unsynced changes. |
+
+On Mac, press **⌘, → Account** and check the small label in iCloud. On iPhone or iPad, open **More → Calendars and sync → iCloud**. Updated Debug builds show **Debug** or **Offline preview**, **main** or **Topic**, and the Git revision. **edits** means source files differed from that commit at build time. A source archive without Git shows **Local build**. Older builds and distributed versions have no such label. The version number alone can be identical across several builds.
+
+## Five minutes on Mac
+
+1. Open **Settings → Account → Compare devices**. Check the active calendar name and the comparison code. **Manage calendar accounts** should offer Google and Microsoft. Connections are disabled in the offline preview.
+2. Open a saved local timed event. In the event drawer, click the **Invite guests** envelope. Use `owner@example.invalid` and `guest@example.invalid`, add a sentence and review it. Check the event time, your message and the calendar and email export options. Close without sending.
+3. Add two checklist lines to a test note. Toggle the second item on the dashboard and undo with ⌘Z. Only that line should change.
+4. Pinch from year through month and week to day and back. Track one event. Its position should stay coherent through zoom and the calendar should stay responsive. Use a Release build on real hardware for [frame measurements](performance.md).
+
+## Ten minutes with the signed development builds
+
+1. On Mac create a disposable calendar and a timed event called **Harbor 9**. Add a note. Let uploads finish. Open the same calendar on iPhone and iPad without creating it again. Check the event time and note. Relaunch once.
+2. On iPhone search for **Harbor 9**, edit the title and move it past midnight. Verify the date, end time and note on Mac and iPad. Delete the test event, undo, and check that it returns exactly once. Switch calendars and back.
+3. On iPad Pro open the dashboard. Resize the window and rotate with an unfinished edit. Expect the date, selection and draft to survive. Repeat on smaller screens when available.
+4. Compare **Compare devices** after pending uploads drain. Matching codes cover the saved data in the report. If they differ, note the first mismatching group, device, build, calendar and last successful fetch. A code alone cannot establish that a provider supplied every expected date.
+5. If a dedicated provider test account is configured, refresh a known range on Mac only. Leave that provider signed out on iPhone and iPad. Check for the same events after sync, then offline after relaunch. A display copy should be searchable, with provider edits unavailable until authorized. Never edit a personal calendar or send real invitations during these tests.
+
+## Fold and watch checks
+
+- **iPhone Duo** — [five poses](duo.md). Follow one event from the outer display to flat and half-folded portrait and landscape. Check the long date trail where space permits, camera clearance, hinge clearance and an unsaved draft.
+- **Apple Watch** — start on today's dark timeline, turn the Crown out to Week, Month and Year, then back. Check the same date and hour, sparse event details and no tasks. Watch design and implementation progress are tracked in the [checkpoint](STATUS.md).
+
+Report the first unexpected result with the build label, device, action and expected outcome. Keep real event titles, account identifiers, links and credentials out of screenshots and logs.
