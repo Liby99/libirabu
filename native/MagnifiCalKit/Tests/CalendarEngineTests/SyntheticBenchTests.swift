@@ -10,6 +10,9 @@ final class SyntheticBenchTests: XCTestCase {
         XCTAssertEqual(try BenchStaging.synthetic("dense", year: 2028).events, dense.events)
         XCTAssertTrue(dense.bands.allSatisfy { $0.endDay <= daysInMonth($0.year, $0.month) })
         XCTAssertEqual(try BenchStaging.synthetic("display", year: 2027).events.count, 730)
+        let bands = try BenchStaging.synthetic("bands", year: 2027)
+        XCTAssertEqual(bands.bands, try BenchStaging.synthetic("display", year: 2027).bands)
+        XCTAssertTrue(bands.events.isEmpty && bands.deadlines.isEmpty && bands.dailyNotes == nil)
         XCTAssertThrowsError(try BenchStaging.synthetic("invalid", year: 2026))
     }
 

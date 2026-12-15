@@ -25,7 +25,7 @@ app wiring: `MagnifiCalApp/iOS/CalendarApp_iOS.swift` + `PhoneCalendarView.swift
 4. ⌘R. The app stages the payload into a throwaway `Documents/bench-store` (demo mode also
    disables sync/import/notifications — the real store is untouched), runs the scene, and
    prints `== bench ==` + the log line + pretty JSON to the Xcode console.
-5. Copy the log line into `bench/results-ios.log` (append; 2 runs per config, keep both).
+5. Copy the log line into `bench/results-ios.log` (append; at least 3 runs per config, keep all).
    `bench.json`/`results.log` also land in **Files ▸ MagnifiCal ▸ bench** on the device.
 
 Manual sessions: `CC_DEMO=bench-idle` + `CC_FPS_HUD=1` (or Menu ▸ Developer ▸ Frame rate
@@ -53,6 +53,7 @@ Fewer `*_STEPS` = a faster, more violent gesture (8–12 ≈ a hard flick).
 | `display` (default) | Synthetic meetings, deadlines and trips throughout this year |
 | `dense` | Synthetic stress load of over 3,000 events and about 500 bands |
 | `todos` | Synthetic display load and 500 July tasks |
+| `bands` | The bands from the synthetic display calendar |
 | `empty` | No events |
 | `documents:<name>` | `Files ▸ MagnifiCal ▸ bench-payloads/<name>.json` — drop your Mac's `CC_DUMP_DISPLAY` dump here for the true production load |
 
@@ -77,9 +78,9 @@ adjust the scene there too):
 
 ## Baseline matrix (record before any feature/optimization work)
 
-Into `bench/results-ios.log`, 2 runs per line, tag = branch:
+Into `bench/results-ios.log`, at least 3 runs per line, tag = branch:
 1. All 7 scripted scenes × payloads {display, dense, empty}.
-2. `documents:dump` (real data) × {year-scroll, quarter-scroll, month-swipe, pinch-zoom}.
+2. `todos` × {year-scroll, quarter-scroll, month-swipe, pinch-zoom}.
 3. A/Bs on display payload: `CC_CANVAS_OFF` × {year-scroll, quarter-scroll, month-swipe};
    `CC_ZOOMCANVAS_OFF` × pinch-zoom; `CC_BANDGRAIN_OFF` × {year-scroll, quarter-scroll}.
 4. One `CC_PROF=1` pass per scene on display payload (seeds `layers_ms` attribution).
@@ -87,3 +88,32 @@ Into `bench/results-ios.log`, 2 runs per line, tag = branch:
 Log line format (identical to `results.log`, plus the device tag):
 
     2026-08-03 12:00 [main|bench-month-swipe/release/display/390x844@60/device=iPhone14,7/os=26.0] avg 55.2 fps | ...
+
+## Repeatable checks from a Mac
+
+From the MagnifiCalKit package directory, run the following on each revision with
+the same Swift toolchain and OS. Use a different empty output directory per run.
+
+```sh
+frames=$(mktemp -d /tmp/magnifical-frames.XXXXXX)
+SWIFT_DETERMINISTIC_HASHING=1 swift run -c release calendar-bench overlay dense "$frames"
+```
+
+This offscreen runner uses 2026 synthetic events anchored in New York and displayed in
+Los Angeles. It exercises the shared event overlay body through a 41-step month turn and
+a 91-step pinch at 1440×840, 1032×1376 and 390×844 points. It prints milliseconds for
+one initial pass and three repeats. Caches can stay warm across sizes. The timings exclude
+SwiftUI layout, drawing and GPU work. They isolate CPU costs and cannot establish frame rate.
+
+The optional final argument saves 36 PNGs. Compare the two directories with
+`diff -qr "$before" "$after"`. The indices cover the month at rest, 45% of a month
+turn, zoom 1.65, week at rest, zoom 2.55 and day at rest in both color schemes.
+Review changes in the grid, bands, timed events and deadline lines. Check the full
+composition including system glass on hardware separately.
+
+For actual Mac windows, `./scripts/bench-suite.sh` repeats month swipes, year flings
+and pinches three times. The default dense workload is generated from the same
+`BenchStaging` code as iOS. Use `PAYLOAD=display`, `empty`, `bands` or `todos` for
+other workloads. The script prints its temporary report directory. A single scene can
+retain JSON via `JSON_OUT=/tmp/month.json SCENE=bench-month-swipe ./scripts/bench-year.sh`.
+Avoid comparing old dump-derived runs with the synthetic workloads.
