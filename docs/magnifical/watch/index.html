@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MagnifiCal · Digital Crown study</title>
+<style>
+  *{box-sizing:border-box}
+  :root{color-scheme:dark;--pink:#ff6388;--line:#343945;--dim:#b2bacb}
+  body{margin:0;background:radial-gradient(ellipse at 12% 20%,#232936,#141720 55%,#0e1016);color:#fafafa;font:17px/1.5 -apple-system,"Helvetica Neue",Arial,sans-serif;min-height:100vh}
+  main{max-width:1060px;margin:auto;padding:clamp(24px,5vw,72px)}
+  header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  header,footer{color:var(--dim);font-size:13px}
+  header{letter-spacing:.15em;text-transform:uppercase;font-weight:600}
+  header b:before{content:"";display:inline-block;width:9px;height:9px;margin-right:15px;border-radius:50%;background:var(--pink);box-shadow:8px 0 0 -3px var(--pink),14px 0 0 -3px var(--pink)}
+  a{color:inherit;text-underline-offset:4px}
+  h1{font-size:clamp(34px,5.5vw,59px);line-height:1.05;letter-spacing:-.055em;margin:.65em 0 .25em}
+  p{color:var(--dim);margin:0}
+  .review{display:grid;grid-template-columns:1.05fr 1fr;align-items:center;gap:clamp(32px,6vw,100px);margin:32px auto 16px;padding:38px 0;border-block:1px solid var(--line)}
+  #case{width:100%;display:grid;place-items:center;min-height:420px}
+  #watch{touch-action:none;cursor:grab;user-select:none;width:100%;max-width:413px;overflow:visible;filter:drop-shadow(0 16px 14px #0005)}
+  #watch:active{cursor:grabbing}
+  button,select,input{font:inherit;color:inherit;accent-color:var(--pink)}
+  button,select{cursor:pointer;border-radius:14px;border:1px solid #41495a;background:#272d39;padding:10px 14px;min-height:44px}
+  button:hover,select:hover{background:#353e50}
+  button:focus-visible,select:focus-visible,input:focus-visible,#watch:focus-visible,a:focus-visible{outline:3px solid var(--pink);outline-offset:3px}
+  label{font-size:15px;color:var(--dim)}
+  #stop{font-size:28px;font-weight:600;letter-spacing:-.03em}
+  #date{margin:.2em 0 1.1em}
+  #crown{width:100%;cursor:ew-resize;margin:0;height:44px}
+  #stops{display:flex;justify-content:space-between}
+  #stops button{background:none;padding:2px;border:none;font-size:15px;color:var(--dim)}
+  #stops button[aria-pressed=true]{color:var(--pink);font-weight:700}
+  .options{padding:1em 0;border-block:1px solid var(--line);margin:1em auto;display:grid;gap:12px;grid-template-columns:auto 1fr;align-items:center}
+  select{text-align:left;font-size:16px;min-width:0;width:100%}
+  .directions{font-size:15px;margin-bottom:1em}
+  footer{flex-wrap:wrap}
+  @media(max-width:735px){
+    main{max-width:520px}.review{grid-template-columns:1fr;gap:10px;margin-top:15px;padding:18px 0}
+    header{font-size:11px}#case{min-height:auto}#watch{max-width:270px}#stop{font-size:23px}.intro{font-size:15px}
+  }
+</style>
+<main>
+  <header><b>MagnifiCal / Watch</b><a href="watch.svg">Design board</a></header>
+  <h1>One date, four scales</h1>
+  <p class="intro">Turn the Crown to zoom. Swipe to move in time.</p>
+  <div class="review">
+    <div id="case">
+      <svg id="watch" role="img" aria-label="Fictional calendar preview" tabindex="0" xmlns="http://www.w3.org/2000/svg" viewBox="-15 -15 243 280"></svg>
+    </div>
+    <section aria-label="Study controls">
+      <div class="row"><output id="stop" for="crown">Day</output><button id="reset">Today</button></div>
+      <p id="date"></p>
+      <label for="crown">Digital Crown</label>
+      <input id="crown" type="range" min="0" max="3" step=".01" value="3" aria-describedby="hint">
+      <div id="stops" aria-label="Choose scale">
+        <button>Year</button><button>Month</button><button>Week</button><button>Day</button>
+      </div>
+      <div class="options">
+        <label for="size">Case size</label>
+        <select id="size">
+          <option value="40">40 mm · 162 × 197 pt</option>
+          <option value="46" selected>46 mm · 208 × 248 pt</option>
+          <option value="49">49 mm · 211 × 257 pt</option>
+        </select>
+        <label for="source">Calendar</label>
+        <select id="source">
+          <option value="recent">Recent copy</option>
+          <option value="saved">Saved offline</option>
+          <option value="partial">Partial · Dec 20–31</option>
+          <option value="missing">Activity only</option>
+          <option value="cancelled">Studio review cancelled</option>
+          <option value="first">First launch</option>
+          <option value="private">Wrist down</option>
+        </select>
+      </div>
+      <p class="directions" id="hint">Drag the slider to pause mid-turn. Over the watch, use the wheel or + and − to zoom. Tap a date to focus or drag sideways to browse. Drag up or down to pan hours.</p>
+      <div class="row"><button id="prev">‹ Previous</button><button id="next">Next ›</button></div>
+    </section>
+  </div>
+  <footer><span>Offline design study · Fictional 2026 calendar · New York</span><a href="README.md">Read the scope</a></footer>
+</main>
+<noscript>This interactive study requires JavaScript. <a href="watch.svg">View all eight screens.</a></noscript>
+<script>
+"use strict";
+// The study fixes the clock at December 15, 10:18 AM. All marks are fictional.
+const labels=["Year","Month","Week","Day"], sizes={40:[162,197],46:[208,248],49:[211,257]};
+const dates=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const paint=["#b2ffb2","#b3cfff","#dab3ff"];
+const rose="#ff6388", dim="#afb6c5", fg="#f5f7fa", amber="#ffe082";
+const today=348, now=10.3, at=i=>new Date(Date.UTC(2026,0,1+i));
+const clamp=(n,min,max)=>Math.max(min,Math.min(max,n)), mix=(a,b,f)=>a+(b-a)*f;
+const calendar={
+  13:[[11,12,2,"Walk"]],14:[[9.5,10.5,1,"Samples"],[12.5,13.25,0,"Photos"]],
+  15:[[10,11,0,"Studio review"],[11.5,12.5,1,"Press check"],[13,14,2,"Lunch"]],
+  16:[[12,13.5,1,"Gallery"]],17:[[9.5,10.25,0,"Sketches"],[11.5,12,0,"Review"]],
+  18:[[9.75,10.5,2,"Walk"],[12.5,14,1,"Film"]],19:[[11.5,12.5,2,"Lunch"]]
+};
+function samples(i,mode){
+  if(i<0||i>364)return [];
+  if(i===today&&mode==="cancelled")return calendar[15].slice(1);
+  if(i>=today-2&&i<=today+4)return calendar[i-today+15];
+  if(i%5===1||i%6===0)return [];
+  const h=9+(i%8)*.75;
+  return [[h,h+1,(i*7)%3,["Walk","Lunch","Review"][i%3]]];
+}
+const box=(x,y,w,h,r,c,alpha=1)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}" opacity="${alpha}"/>`;
+const text=(x,y,s,size=15,c=fg,a="middle",weight=500,opacity=1)=>`<text x="${x}" y="${y}" font-size="${size}" fill="${c}" font-weight="${weight}" text-anchor="${a}" opacity="${opacity}">${s}</text>`;
+const group=(s,alpha=1,transform="")=>alpha<=0?"":`<g opacity="${alpha}" transform="${transform}">${s}</g>`;
+const hour=h=>(h%12||12)+(h===12?"p":h===9?"a":"");
+const isPartial=(i,mode)=>mode==="partial"&&i>=353&&i<=364;
+function geometry(state){
+  const {focus,zoom,size,mode,pan}=state,[w,h]=sizes[size],small=w<180;
+  const date=at(focus),m=date.getUTCMonth(),d=date.getUTCDate(),week=focus-date.getUTCDay();
+  const start=focus-d+1,leading=at(start).getUTCDay(),count=31-at(start+31).getUTCDate()+1;
+  const rows=Math.ceil((count+leading)/7),top=small?34:43,left=small?8:12;
+  const yearW=(w-2*left)/3,yearH=(h-top-18)/4,monthW=(w-2*left)/7,monthH=(h-top-47)/rows;
+  const ring=(w-2*left)/14-1,monthY=i=>top+20+monthH*(Math.floor((i-start+leading)/7)+.5);
+  const laneLeft=small?31:39,laneRight=w-(small?10:14),laneW=(laneRight-laneLeft)/7;
+  const z=clamp(zoom-2,0,1),t=clamp(zoom-1,0,1),sel=focus-week;
+  const y0=mix(top+33,top+9,z),span=mix(small?5:6,small?4:5,z);
+  const first=clamp((small?9+z:9)+pan,0,24-span),step=(h-y0-33)/span;
+  const eventY=val=>y0+step*(val-first),cellX=j=>left+monthW*(j+.5);
+  const x=j=>laneLeft+laneW*j+z*(j<=sel?-laneW*sel:laneW*Math.max(0,6-sel));
+  const uncertain=mode==="partial"&&(zoom<1.5?m===11||zoom<.5:zoom<2.5?week+6>=353:focus>=353);
+  return {w,h,small,date,m,d,week,start,leading,count,rows,top,left,yearW,yearH,monthW,monthH,ring,monthY,laneLeft,laneRight,laneW,z,t,sel,y0,first,span,step,eventY,cellX,x,uncertain};
+}
+function frame(state){
+  const {zoom,focus,mode}=state, g=geometry(state);
+  const {w,h,small,date,m,d,week,start,leading,count,top,left,yearW,yearH,monthW,monthH,ring,monthY,laneLeft,laneRight,laneW,z,t,sel,y0,first,span,step,eventY,cellX,x,uncertain}=g;
+  const r=small?38:51, fs=small?13:16;
+  let svg=`<defs>
+    <linearGradient id="steel" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#828691"/><stop offset=".45" stop-color="#323843"/><stop offset="1" stop-color="#666a75"/></linearGradient>
+    <pattern id="partial" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V5" stroke="#e7ae66" opacity=".55"/></pattern>
+    <clipPath id="cut"><rect width="${w}" height="${h}" rx="${r}"/></clipPath>
+    <clipPath id="grid"><rect x="${laneLeft}" y="${y0}" width="${laneRight-laneLeft}" height="${h-y0-30}"/></clipPath>
+  </defs>`;
+  svg+=box(w+4,42,11,36,4,"url(#steel)")+box(w+3,111,7,46,3,"#555a63");
+  for(let i=44;i<78;i+=2.4)svg+=box(w+5,i,9,1,.4,"#18191c");
+  svg+=box(-8,-8,w+16,h+16,r+8,"url(#steel)")+box(-4,-4,w+8,h+8,r+4,"#060609");
+  svg+=box(0,0,w,h,r,"#000")+text(w-left-8,top-12,"10:18",fs,fg,"end",600);
+  if(mode==="private")return svg;
+  if(mode==="first")return svg+text(w/2,h/2-4,"Open MagnifiCal",fs)+text(w/2,h/2+15,"on iPhone",fs,dim);
+  const dayName=date.toLocaleString("en-US",{weekday:"short",timeZone:"UTC"});
+  const weekName=at(week).getUTCDate()+"–"+at(week+6).getUTCDate();
+  const title=["2026",date.toLocaleString("en-US",{month:"long",timeZone:"UTC"}),dates[at(week).getUTCMonth()]+" "+weekName,dayName+", "+dates[m]+" "+d][Math.round(zoom)];
+  svg+=text(left+7,top-12,title,fs,rose,"start",700);
+  if(mode==="missing"&&zoom>1.5)return svg+text(w/2,h/2,"Times unavailable",fs,amber)+text(w/2,h/2+22,"Zoom out",fs,dim);
+  if(zoom<1){
+    let others="";
+    for(let n=0;n<12;n++){
+      const X=left+(n%3)*yearW,Y=top+Math.floor(n/3)*yearH;
+      let tile=box(X+2,Y+2,yearW-4,yearH-5,10,n===m?"#431826":"#1b1e26");
+      tile+=text(X+yearW/2,Y+yearH*.46,dates[n],fs,n===m?rose:fg,"middle",600);
+      for(let j=0;j<4;j++)tile+=box(X+8+j*(yearW-15)/4,Y+yearH*.67,(yearW-20)/4,3,1.5,(n+j)%5?paint[(2*n+j)%3]:"#454a59");
+      if(n===11&&mode==="partial")tile+=box(X+2,Y+2,yearW-4,yearH-5,10,"url(#partial)");
+      if(n===m)svg+=group(box(mix(X+2,left,zoom),mix(Y+2,top,zoom),mix(yearW-4,w-2*left,zoom),mix(yearH-5,h-top-20,zoom),10,"#331120"),1-zoom);
+      others+=tile;
+    }
+    svg+=group(others,clamp(1-zoom*2.2,0,1));
+  }
+  const sx=left+(m%3+.5)*yearW, sy=top+(Math.floor(m/3)+.5)*yearH, scale=clamp(.3+zoom*.7,.3,1);
+  const move=zoom<1?`translate(${sx*(1-scale)} ${sy*(1-scale)}) scale(${scale})`:"";
+  let grid="";
+  if(zoom<2){
+    for(let j=0;j<7;j++)grid+=text(cellX(j),top+10,"SMTWTFS"[j],12,dim);
+    grid+=box(left,monthY(focus)-ring-1,w-2*left,2*ring+2,ring,"#1b1f28");
+    for(let i=start;i<start+count;i++){
+      if(i>=week&&i<week+7)continue;
+      const X=cellX(at(i).getUTCDay()),Y=monthY(i),ev=samples(i,mode);
+      grid+=text(X,Y+4,i-start+1,small?12:15);
+      if(ev.length)grid+=box(X-3,Y+7,6,2,1,paint[ev[0][2]]);
+      if(isPartial(i,mode))grid+=box(X-ring,Y-ring,ring*2,ring*2,4,"url(#partial)");
+    }
+    svg+=group(grid,Math.min(clamp((zoom-.25)/.75,0,1),1-t),move);
+  }
+  let lanes="",items="";
+  for(let j=0;j<7;j++){
+    const i=week+j,chosen=i===focus,ev=samples(i,mode);
+    const X=x(j),width=chosen?mix(laneW,laneRight-laneLeft,z):laneW;
+    const cx=mix(cellX(j),X+width/2,t),cy=mix(monthY(focus),top+19,t);
+    if(i>=start&&i<start+count||t>0){
+      const alpha=cx<laneLeft&&z>0||cx>laneRight&&z>0?0:clamp(1-z*1.6,0,1);
+      if(t>0)lanes+=text(cx,top+5,"SMTWTFS"[j],11,dim,"middle",500,t*alpha);
+      if(chosen)lanes+=box(cx-ring,cy-ring,2*ring,2*ring,ring,rose,alpha);
+      lanes+=text(cx,cy+4,at(i).getUTCDate(),small?12:14,chosen?"#080912":fg,"middle",600,alpha*(i<start||i>=start+count?t:1));
+      if(!chosen&&ev.length)lanes+=box(cx-3,cy+7,6,2,1,paint[ev[0][2]],1-t);
+      if(isPartial(i,mode))lanes+=box(cx-ring,cy-ring,ring*2,ring*2,4,"url(#partial)",(1-t)*alpha);
+    }
+    if(t===0)continue;
+    if(chosen)items+=box(X,y0,width,h-y0-30,6,"#351522",1-z);
+    for(const [a,b,col,name] of ev){
+      const Y=eventY(a),height=(b-a)*step;
+      items+=box(X+2,Y,width-4,height,Math.min(width/5,7),"#000")+box(X+2,Y,width-4,height,Math.min(width/5,7),paint[col],chosen?1-z*.82:1-z);
+      if(chosen&&z>.68)items+=text(X+width/2,Y+height/2+5,name,small?13:16,paint[col],"middle",600,(z-.68)/.32);
+    }
+    if(isPartial(i,mode))items+=box(X,y0,width,h-y0-30,5,"url(#partial)");
+    if(i===today&&mode!=="saved"&&!uncertain&&now>=first&&now<first+span){
+      const len=chosen?mix(width,9,z):width;
+      items+=box(X,eventY(now)-1,len,2,1,rose)+box(X,eventY(now)-2.5,5,5,2.5,rose);
+    }
+  }
+  svg+=group(lanes,clamp((zoom-.25)/.75,0,1),move);
+  let hours="";
+  for(let val=Math.ceil(first);val<=first+span;val++){
+    const Y=eventY(val);
+    hours+=box(laneLeft,Y,laneRight-laneLeft,1,0,"#2a303a")+text(laneLeft-5,Y+4,hour(val),small?11:13,dim,"end");
+  }
+  svg+=group(hours+'<g clip-path="url(#grid)">'+items+"</g>",t);
+  if(uncertain||mode==="saved")svg+=text(w/2,h-11,uncertain?"Partial coverage":"Saved · 9:04 AM",small?11:13,amber);
+  return `<g font-family="Helvetica Neue, Arial, sans-serif">${svg}</g>`;
+}
+// Browser controls.
+const el=id=>document.getElementById(id), watch=el("watch"), crown=el("crown");
+const state={zoom:3,focus:today,pan:0,mode:"recent",size:46};
+const hidden=()=>["private","first"].includes(state.mode);
+function draw(){
+  const {zoom,size,focus}=state,[w,h]=sizes[size];
+  watch.setAttribute("viewBox",[-(243-w)/2,-(280-h)/2,243,280].join(" "));
+  watch.innerHTML=frame(state);
+  const i=Math.floor(zoom),caption=zoom===i?labels[i]:labels[i]+" → "+labels[i+1];
+  el("stop").textContent=caption;
+  el("date").textContent=hidden()?"Calendar hidden":at(focus).toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric",timeZone:"UTC"});
+  watch.setAttribute("aria-label",caption+". "+el("date").textContent+". "+el("source").selectedOptions[0].text);
+  crown.value=zoom;crown.setAttribute("aria-valuetext",caption);
+  [...el("stops").children].forEach((b,n)=>b.setAttribute("aria-pressed",Math.round(zoom)===n));
+}
+function zoomTo(amount){state.zoom=clamp(Math.round(amount*100)/100,0,3);draw()}
+function changeFocus(i){state.focus=clamp(i,0,364);draw()}
+function moveMonth(m){
+  const n=clamp(m,0,11),day=Math.min(geometry(state).d,new Date(Date.UTC(2026,n+1,0)).getUTCDate());
+  changeFocus((Date.UTC(2026,n,day)-Date.UTC(2026,0,1))/86400000);
+}
+function page(direction){
+  const level=Math.round(state.zoom);
+  if(level<2)moveMonth(geometry(state).m+direction);
+  else changeFocus(state.focus+direction*(level===2?7:1));
+}
+crown.oninput=()=>zoomTo(Number(crown.value));
+[...el("stops").children].forEach((b,i)=>b.onclick=()=>zoomTo(i));
+el("source").onchange=e=>{state.mode=e.target.value;draw()};
+el("size").onchange=e=>{state.size=Number(e.target.value);draw()};
+el("prev").onclick=()=>page(-1);el("next").onclick=()=>page(1);
+el("reset").onclick=()=>{state.pan=0;changeFocus(today)};
+watch.onwheel=e=>{e.preventDefault();zoomTo(state.zoom-clamp(e.deltaY*.006,-.3,.3))};
+watch.onkeydown=e=>{
+  if(["+","=","-"].includes(e.key))zoomTo(Math.round(state.zoom)+(e.key==="-"?-1:1));
+  else if(e.key==="ArrowRight"||e.key==="ArrowLeft")page(e.key==="ArrowRight"?1:-1);
+  else if(e.key==="ArrowUp"||e.key==="ArrowDown"){state.pan=clamp(state.pan+(e.key==="ArrowUp"?-1:1),-10,11);draw()}
+  else return;
+  e.preventDefault();
+};
+const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(watch.getScreenCTM().inverse());
+let start;
+watch.onpointerdown=e=>{start=point(e);watch.setPointerCapture(e.pointerId)};
+watch.onpointercancel=()=>{start=null};
+watch.onpointerup=e=>{
+  if(!start||hidden())return;
+  const {x,y}=start,q=point(e),dx=q.x-x,dy=q.y-y;start=null;
+  const g=geometry(state),level=Math.round(state.zoom),before=state.focus;
+  if(Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy))return page(dx<0?1:-1);
+  if(Math.abs(dy)>9&&level>=2){state.pan=clamp(state.pan-Math.round(dy/g.step),-10,11);return draw()}
+  if(y<g.top)return zoomTo(level-1);
+  if(level===0)moveMonth(clamp(Math.floor((y-g.top)/g.yearH),0,3)*3+clamp(Math.floor((x-g.left)/g.yearW),0,2));
+  if(level===1){
+    const n=Math.floor((y-g.top-20)/g.monthH)*7+Math.floor((x-g.left)/g.monthW)-g.leading;
+    if(n<0||n>=g.count)return;
+    changeFocus(g.start+n);
+  }
+  if(level===2)changeFocus(g.week+clamp(Math.floor((x-g.laneLeft)/g.laneW),0,6));
+  if(before===state.focus)zoomTo(level+1);
+};
+draw();
+</script>
+</html>

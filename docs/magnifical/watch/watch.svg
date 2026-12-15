@@ -1,0 +1,281 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="1440" height="1100" viewBox="0 0 1440 1100" role="img" aria-labelledby="title desc">
+  <title id="title">MagnifiCal for Apple Watch · One date, four scales</title>
+  <desc id="desc">The Digital Crown zooms from a year of activity to December, the week of December 13, and the Tuesday timeline. A second row shows a transition in progress, the smallest watch, a saved copy and incomplete month coverage.</desc>
+  <defs>
+    <style>
+      text{font-family:"Helvetica Neue",Arial,sans-serif;fill:#f6f7fc;font-size:16px;font-variant-numeric:tabular-nums}
+      .title{font-weight:700;font-size:16px;fill:#ff6388}
+      .clock{font-size:16px;font-weight:600;text-anchor:end}
+      .center{text-anchor:middle}
+      .muted{fill:#a5adbf}
+      .label{font-size:13px;letter-spacing:2px;fill:#9da7bc;font-weight:600}
+      .feature{font-size:20px;font-weight:600;letter-spacing:-.4px;text-anchor:middle}
+      .caption{font-size:16px;fill:#aab1c2;text-anchor:middle}
+      .rule{stroke:#303642}
+      .month>g text{font-size:15px;text-anchor:middle;font-weight:500}
+      .month .days text{font-size:12px;fill:#9ca4b5}
+      .year text{font-size:15px;font-weight:600}
+      .week text{font-size:13px;text-anchor:middle}
+      .week .days text{font-size:12px;fill:#9ca4b5}
+      .hours text{font-size:13px;fill:#afb5c3;text-anchor:end}
+      .event{font-size:16px;font-weight:600}
+      .small{font-size:14px}
+      .green{fill:#b2ffb2}
+      .blue{fill:#b3cfff}
+      .lilac{fill:#dab3ff}
+      .accent{fill:#ff527e}
+      .strong{font-weight:700}
+      .warning{fill:#ffe082;font-weight:500;font-size:13px;text-anchor:middle}
+    </style>
+    <linearGradient id="wash" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#1c202a"/><stop offset=".5" stop-color="#14171f"/><stop offset="1" stop-color="#10121a"/>
+    </linearGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2=".82" y2="1">
+      <stop stop-color="#76777e"/><stop offset=".23" stop-color="#28282d"/>
+      <stop offset=".6" stop-color="#464750"/><stop offset=".9" stop-color="#14151a"/>
+      <stop offset="1" stop-color="#686872"/>
+    </linearGradient>
+    <linearGradient id="key" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#24262b"/><stop offset=".18" stop-color="#787a81"/>
+      <stop offset=".61" stop-color="#454751"/><stop offset="1" stop-color="#24262b"/>
+    </linearGradient>
+    <pattern id="grooves" width="8" height="2.5" patternUnits="userSpaceOnUse">
+      <path d="M0 0H8" stroke="#0a0b12" opacity=".5"/>
+    </pattern>
+    <g id="crown">
+      <rect width="11" height="37" rx="4" fill="url(#key)"/>
+      <rect y="2" width="10" height="33" rx="3" fill="url(#grooves)"/>
+      <rect y="77" width="7" height="52" rx="3.5" fill="url(#key)"/>
+    </g>
+    <g id="large">
+      <rect x="-8" y="-3" width="224" height="265" rx="62" fill="#080a0f" opacity=".8"/>
+      <use xlink:href="#crown" x="212" y="44"/>
+      <rect x="-8" y="-8" width="224" height="264" rx="61" fill="url(#metal)" stroke="#767d8b"/>
+      <rect x="-4" y="-4" width="216" height="256" rx="57" fill="#070708" stroke="#000"/>
+      <rect width="208" height="248" rx="53" fill="#000"/>
+    </g>
+    <g id="compact">
+      <rect x="-8" y="-3" width="178" height="214" rx="46" fill="#080a0f" opacity=".8"/>
+      <use xlink:href="#crown" x="165" y="32"/>
+      <rect x="-8" y="-8" width="178" height="213" rx="45" fill="url(#metal)" stroke="#767d8b"/>
+      <rect x="-4" y="-4" width="170" height="205" rx="41" fill="#070708" stroke="#000"/>
+      <rect width="162" height="197" rx="37" fill="#000"/>
+    </g>
+    <g id="time"><text x="183" y="28" class="clock">10:18</text></g>
+    <g id="yearCell">
+      <rect width="56" height="40" rx="12" fill="#181b23"/>
+      <path d="M9 30h38" stroke="#394052" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <g id="year" class="year">
+      <text x="23" y="28" class="title">2026</text><use xlink:href="#time"/>
+      <g transform="translate(13 44)">
+        <use xlink:href="#yearCell"/><use xlink:href="#yearCell" x="63"/><use xlink:href="#yearCell" x="126"/>
+        <use xlink:href="#yearCell" y="46"/><use xlink:href="#yearCell" x="63" y="46"/><use xlink:href="#yearCell" x="126" y="46"/>
+        <use xlink:href="#yearCell" y="92"/><use xlink:href="#yearCell" x="63" y="92"/><use xlink:href="#yearCell" x="126" y="92"/>
+        <use xlink:href="#yearCell" y="138"/><use xlink:href="#yearCell" x="63" y="138"/>
+        <rect x="126" y="138" width="56" height="40" rx="12" fill="#36121f" stroke="#ff527e" stroke-width="1.5"/>
+        <g class="center">
+          <text x="28" y="20">Jan</text><text x="91" y="20">Feb</text><text x="154" y="20">Mar</text>
+          <text x="28" y="66">Apr</text><text x="91" y="66">May</text><text x="154" y="66">Jun</text>
+          <text x="28" y="112">Jul</text><text x="91" y="112">Aug</text><text x="154" y="112">Sep</text>
+          <text x="28" y="158">Oct</text><text x="91" y="158">Nov</text><text x="154" y="158" class="accent">Dec</text>
+        </g>
+        <g fill="none" stroke-width="4" stroke-linecap="round">
+          <path d="M9 30h8m11 0h2M82 30h16M148 30h10M24 76h10M72 76h8M135 76h18M9 122h12M87 122h9M163 122h10M9 168h8m19 0h10M72 168h18M151 168h8" stroke="#b2ffb2"/>
+          <path d="M36 30h11M72 30h4m28 0h5M135 30h7M9 76h9m23 0h5M86 76h10M160 76h4M28 122h11M102 122h8M144 122h12M24 168h6M97 168h6M135 168h9m22 0h7" stroke="#b3cfff"/>
+          <path d="M165 30h8M102 76h8M72 122h8M135 122h2" stroke="#dab3ff"/>
+        </g>
+      </g>
+    </g>
+    <g id="weekday" class="days">
+      <text x="26">S</text><text x="52">M</text><text x="78">T</text><text x="104">W</text>
+      <text x="130">T</text><text x="156">F</text><text x="182">S</text>
+    </g>
+    <g id="month" class="month">
+      <text x="22" y="28" class="title" style="text-anchor:start">December</text><use xlink:href="#time"/>
+      <use xlink:href="#weekday" y="53"/>
+      <rect x="12" y="118" width="184" height="27" rx="12" fill="#191c23"/>
+      <circle cx="78" cy="131" r="12" fill="#ff527e"/>
+      <g transform="translate(0 76)">
+        <text x="78">1</text><text x="104">2</text><text x="130">3</text><text x="156">4</text><text x="182">5</text>
+      </g>
+      <g transform="translate(0 106)">
+        <text x="26">6</text><text x="52">7</text><text x="78">8</text><text x="104">9</text>
+        <text x="130">10</text><text x="156">11</text><text x="182">12</text>
+      </g>
+      <g transform="translate(0 136)">
+        <text x="26">13</text><text x="52">14</text><text x="78" style="fill:#06080e;font-weight:700">15</text>
+        <text x="104">16</text><text x="130">17</text><text x="156">18</text><text x="182">19</text>
+      </g>
+      <g transform="translate(0 166)">
+        <text x="26">20</text><text x="52">21</text><text x="78">22</text><text x="104">23</text>
+        <text x="130">24</text><text x="156">25</text><text x="182">26</text>
+      </g>
+      <g transform="translate(0 196)">
+        <text x="26">27</text><text x="52">28</text><text x="78">29</text><text x="104">30</text><text x="130">31</text>
+      </g>
+      <g stroke-width="3.5" stroke-linecap="round">
+        <path d="M75 82h6M127 82h6M50 112h4M151 112h10M48 142h8M102 142h4M152 142h8M49 172h6M127 202h6" stroke="#b3cfff"/>
+        <path d="M101 82h6M74 112h8M127 142h6M101 172h6M49 202h6" stroke="#b2ffb2"/>
+        <path d="M152 82h8M128 112h4M24 142h4M180 142h4M74 172h8M73 202h10" stroke="#dab3ff"/>
+      </g>
+    </g>
+    <g id="week">
+      <text x="22" y="28" class="title">Dec 13–19</text><use xlink:href="#time"/>
+      <g class="week">
+        <g class="days" transform="translate(0 48)">
+          <text x="50">S</text><text x="72">M</text><text x="94">T</text><text x="116">W</text>
+          <text x="138">T</text><text x="160">F</text><text x="182">S</text>
+        </g>
+        <circle cx="94" cy="61" r="10" class="accent"/>
+        <g transform="translate(0 66)">
+          <text x="50">13</text><text x="72">14</text><text x="94" style="fill:#06080e;font-weight:700">15</text><text x="116">16</text>
+          <text x="138">17</text><text x="160">18</text><text x="182">19</text>
+        </g>
+      </g>
+      <rect x="83" y="74" width="22" height="144" rx="8" fill="#30141e"/>
+      <path d="M39 77H193M39 123H193M39 169H193M39 215H193" class="rule"/>
+      <path d="M61 77V215M83 77V215M105 77V215M127 77V215M149 77V215M171 77V215" stroke="#232630"/>
+      <g class="hours"><text x="32" y="82">9a</text><text x="32" y="128">11</text><text x="32" y="174">1p</text><text x="32" y="220">3</text></g>
+      <g class="lilac">
+        <rect x="42" y="123" width="16" height="23" rx="4"/><rect x="86" y="169" width="16" height="23" rx="4"/>
+        <rect x="152" y="94" width="16" height="17" rx="4"/><rect x="174" y="135" width="16" height="23" rx="4"/>
+      </g>
+      <g class="green">
+        <rect x="64" y="158" width="16" height="17" rx="4"/><rect x="86" y="100" width="16" height="23" rx="4"/>
+        <rect x="130" y="89" width="16" height="17" rx="4"/><rect x="130" y="135" width="16" height="11" rx="4"/>
+      </g>
+      <g class="blue">
+        <rect x="64" y="89" width="16" height="23" rx="4"/><rect x="86" y="135" width="16" height="23" rx="4"/>
+        <rect x="108" y="146" width="16" height="34" rx="4"/><rect x="152" y="158" width="16" height="34" rx="4"/>
+      </g>
+      <path d="M83 107h22" stroke="#ff3b6b" stroke-width="2"/><circle cx="83" cy="107" r="2.5" fill="#ff3b6b"/>
+    </g>
+    <g id="day">
+      <text x="22" y="28" class="title">Tue, Dec 15</text><use xlink:href="#time"/>
+      <path d="M42 52H195M42 84H195M42 116H195M42 148H195M42 180H195M42 212H195" class="rule"/>
+      <g class="hours">
+        <text x="34" y="57">9a</text><text x="34" y="89">10</text><text x="34" y="121">11</text>
+        <text x="34" y="153">12p</text><text x="34" y="185">1</text><text x="34" y="217">2</text>
+      </g>
+      <rect x="46" y="84" width="147" height="32" rx="9" fill="#1a3525"/>
+      <rect x="46" y="132" width="147" height="32" rx="9" fill="#1a2a48"/>
+      <rect x="46" y="180" width="147" height="32" rx="9" fill="#31213f"/>
+      <path d="M52 93v14" stroke="#b2ffb2" stroke-width="3" stroke-linecap="round"/>
+      <path d="M52 141v14" stroke="#b3cfff" stroke-width="3" stroke-linecap="round"/>
+      <path d="M52 189v14" stroke="#dab3ff" stroke-width="3" stroke-linecap="round"/>
+      <text x="61" y="105" class="green event">Studio review</text>
+      <text x="61" y="153" class="blue event">Press check</text>
+      <text x="61" y="201" class="lilac event">Lunch</text>
+    </g>
+    <g id="dayNeedle">
+      <path d="M39 94H49M174 94H197" stroke="#ff3b6b" stroke-width="2"/>
+      <circle cx="39" cy="94" r="3" fill="#ff3b6b"/>
+    </g>
+    <pattern id="unknown" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <path d="M0 0V6" stroke="#8d7454" stroke-width="1.8"/>
+    </pattern>
+  </defs>
+
+  <rect width="1440" height="1100" fill="url(#wash)"/>
+  <g transform="translate(50 46)">
+    <circle cx="5" cy="-5" r="5" fill="#ff3b6b"/><path d="M5-5H30" stroke="#ff3b6b" stroke-width="2.5"/>
+    <text x="42" class="label">MAGNIFICAL  /  WATCHOS</text>
+    <text x="1340" class="label" text-anchor="end">DIGITAL CROWN   ·   02</text>
+    <text y="57" style="font-size:45px;font-weight:700;letter-spacing:-1.5px">One date, four scales</text>
+    <text x="1340" y="55" text-anchor="end" style="font-size:18px;fill:#c3cbd8">Turn the Crown to zoom. Swipe to move in time.</text>
+  </g>
+  <path d="M50 135H1390M50 600H1390" class="rule"/>
+  <g fill="none" stroke="#8890a0" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M365 322l7 8-7 8M711 322l7 8-7 8M1057 322l7 8-7 8"/>
+  </g>
+  <g transform="translate(71 176) scale(1.25)">
+    <use xlink:href="#large"/><use xlink:href="#year"/>
+  </g>
+  <text x="201" y="527" class="feature">Year</text>
+  <text x="201" y="555" class="caption">Find December in the year.</text>
+
+  <g transform="translate(417 176) scale(1.25)">
+    <use xlink:href="#large"/><use xlink:href="#month"/>
+  </g>
+  <text x="547" y="527" class="feature">Month</text>
+  <text x="547" y="555" class="caption">See the days with events.</text>
+
+  <g transform="translate(763 176) scale(1.25)">
+    <use xlink:href="#large"/><use xlink:href="#week"/>
+  </g>
+  <text x="893" y="527" class="feature">Week</text>
+  <text x="893" y="555" class="caption">Compare seven days by hour.</text>
+
+  <g transform="translate(1109 176) scale(1.25)">
+    <use xlink:href="#large"/><use xlink:href="#day"/><use xlink:href="#dayNeedle"/>
+  </g>
+  <text x="1239" y="527" class="feature">Day</text>
+  <text x="1239" y="555" class="caption">Read the timeline for Tuesday.</text>
+
+  <!-- December 15 stays selected while the two neighbors slide away. -->
+  <g transform="translate(71 651) scale(1.25)">
+    <use xlink:href="#large"/>
+    <text x="22" y="28" class="title">Tue, Dec 15</text><use xlink:href="#time"/>
+    <text x="54" y="54" class="center small muted">14</text><text x="117" y="54" class="center small accent strong">15</text>
+    <text x="181" y="54" class="center small muted">16</text>
+    <rect x="69" y="59" width="96" height="161" rx="11" fill="#211019"/>
+    <path d="M39 64H193M39 92H193M39 120H193M39 148H193M39 176H193M39 204H193" class="rule"/>
+    <g class="hours">
+      <text x="32" y="69">9a</text><text x="32" y="97">10</text><text x="32" y="125">11</text>
+      <text x="32" y="153">12p</text><text x="32" y="181">1</text><text x="32" y="209">2</text>
+    </g>
+    <g opacity=".55">
+      <rect x="43" y="78" width="21" height="28" rx="5" class="blue"/>
+      <rect x="43" y="162" width="21" height="21" rx="5" class="green"/>
+      <rect x="170" y="148" width="21" height="42" rx="5" class="blue"/>
+    </g>
+    <rect x="74" y="92" width="86" height="28" rx="7" class="green"/>
+    <rect x="74" y="134" width="86" height="28" rx="7" class="blue"/>
+    <rect x="74" y="176" width="86" height="28" rx="7" class="lilac"/>
+    <path d="M68 100H165" stroke="#ff3b6b" stroke-width="2"/><circle cx="68" cy="100" r="3" fill="#ff3b6b"/>
+  </g>
+  <text x="201" y="1002" class="feature">Mid-turn</text>
+  <text x="201" y="1030" class="caption">The same Tuesday expands in place.</text>
+
+  <g transform="translate(446 684) scale(1.25)">
+    <use xlink:href="#compact"/>
+    <text x="15" y="25" class="title" style="font-size:14px">Tue, Dec 15</text>
+    <text x="146" y="25" class="clock" style="font-size:14px">10:18</text>
+    <path d="M34 49H154M34 81H154M34 113H154M34 145H154M34 177H154" class="rule"/>
+    <g class="hours">
+      <text x="27" y="54">10</text><text x="27" y="86">11</text><text x="27" y="118">12p</text>
+      <text x="27" y="150">1</text><text x="27" y="182">2</text>
+    </g>
+    <rect x="36" y="49" width="118" height="32" rx="9" fill="#1a3525"/>
+    <rect x="36" y="97" width="118" height="32" rx="9" fill="#1a2a48"/>
+    <rect x="36" y="145" width="118" height="32" rx="9" fill="#31213f"/>
+    <text x="44" y="70" class="green small strong">Studio review</text>
+    <text x="44" y="118" class="blue small strong">Press check</text>
+    <text x="44" y="166" class="lilac small strong">Lunch</text>
+    <path d="M32 59h8M139 59h16" stroke="#ff3b6b" stroke-width="2"/><circle cx="32" cy="59" r="3" fill="#ff3b6b"/>
+  </g>
+  <text x="547" y="1002" class="feature">Day · 40 mm</text>
+  <text x="547" y="1030" class="caption">Fewer hours, the same timeline.</text>
+
+  <g transform="translate(763 651) scale(1.25)">
+    <use xlink:href="#large"/><use xlink:href="#day" y="-2"/>
+    <text x="104" y="232" class="warning">Saved · 9:04 AM</text>
+  </g>
+  <text x="893" y="1002" class="feature">Saved copy</text>
+  <text x="893" y="1030" class="caption">Keep the times. Hide the live marker.</text>
+
+  <g transform="translate(1109 651) scale(1.25)">
+    <use xlink:href="#large"/><use xlink:href="#month"/>
+    <rect x="12" y="149" width="184" height="59" rx="13" fill="#141313" opacity=".65"/>
+    <rect x="12" y="149" width="184" height="59" rx="13" fill="url(#unknown)"/>
+    <text x="104" y="228" class="warning">Partial · Dec 20–31</text>
+  </g>
+  <text x="1239" y="1002" class="feature">Partial coverage</text>
+  <text x="1239" y="1030" class="caption">Hatching marks uncertain dates.</text>
+
+  <path d="M50 1064H1390" class="rule"/>
+  <text x="50" y="1088" class="label" style="font-size:11px">TUESDAY, DECEMBER 15   /   FICTIONAL CALENDAR</text>
+  <text x="1390" y="1088" class="label" text-anchor="end" style="font-size:11px">DARK BY DEFAULT   /   CALENDAR ONLY</text>
+</svg>
