@@ -24,8 +24,9 @@ import PackageDescription
 /// never compile for iOS.
 let package = Package(
     name: "MagnifiCalKit",
-    platforms: [.macOS("15.0"), .iOS("26.0")],
+    platforms: [.macOS("15.0"), .iOS("26.0"), .watchOS("26.0")],
     products: [
+        .library(name: "WatchCalendarCore", targets: ["WatchCalendarCore"]),
         .library(name: "CalendarGeometry", targets: ["CalendarGeometry"]),
         .library(name: "CalendarEngine", targets: ["CalendarEngine"]),
         .library(name: "CalendarRender", targets: ["CalendarRender"]),
@@ -35,6 +36,8 @@ let package = Package(
         .executable(name: "assistant-eval", targets: ["AssistantEvalRunner"]),
     ],
     targets: [
+        .target(name: "WatchCalendarCore"),
+        .testTarget(name: "WatchCalendarCoreTests", dependencies: ["WatchCalendarCore"]),
         .target(name: "CalendarGeometry"),
         .target(name: "CalendarEngine", dependencies: ["CalendarGeometry"]),
         .target(name: "CalendarRender", dependencies: ["CalendarGeometry", "CalendarEngine"]),
