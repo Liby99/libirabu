@@ -29,6 +29,7 @@ each release.
 - Choose Refresh by year for a connected Google or Outlook calendar to preview and load earlier or later events. Your saved copy stays visible until every page arrives.
 
 ### Fixed
+- Editing Google or Outlook events preserves unchanged times, time zones and structured meeting locations. Outlook rooms and addresses remain available to edit in Outlook.
 - The January portion of an overnight New Year’s Eve event can be tapped and edited from the correct year.
 - After an event moves, the mobile calendar follows the saved date. Google and Outlook edits now check for stale or incomplete replies before showing a successful save.
 - Reversing a pinch during a zoom keeps the month, week and day columns under your fingers.
