@@ -1,6 +1,6 @@
 # MagnifiCal — Changelog (private)
 
-The running, developer-facing log for the native apps (macOS MagnifiCal + iOS read-only client).
+The running, developer-facing log for the native apps (macOS MagnifiCal + iPhone and iPad apps).
 Not shipped with the app; the public TestFlight "What to Test" notes are distilled from here at
 each release.
 
@@ -18,12 +18,22 @@ each release.
 
 ## [Unreleased]
 
+### Added
+- Connect Google Calendar or Microsoft Outlook from Calendar accounts. Choose calendars to display and create, edit or delete supported events with write access.
+- A complete provider-calendar refresh can now travel through private iCloud as a read-only display copy. Other devices can search events offline without the provider credentials, and a late refresh cannot undo a deliberate removal.
+- On iPhone and iPad, create and edit timed events, all-day spans, deadlines and recurring series. Confirm which occurrences to delete and undo a change from More.
+- Edit dashboard notes, add attachments, search events, jump to dates, switch calendars and check sync status from the mobile toolbar.
+
 ### Fixed
+- Calendar creation, renaming and removal queue up even before iCloud finishes signing in. A delayed receipt can no longer clear a newer calendar change.
+- If the signed-in iCloud account changes, sync pauses to protect local edits and device-only credentials. Signing back in to the original account resumes sync.
 - Pending item edits and deletions survive a restart, a calendar switch or an incoming iCloud update during a save. Undo retains other devices’ changes.
 - Large incoming calendar batches merge by ID in one pass, with duplicate changes applied once.
 - Today’s column stays visible on phone launch even in the middle of a month.
 
 ### Improved
+- On iPad, open the dashboard alongside your calendar when there is room. Rotation and window resizing preserve your date, time and zoom level.
+- Swiping and pinching on busy calendars reuse month layouts and time zone labels, reducing repeated work during motion.
 - The mobile app supports higher refresh rates on ProMotion iPhones and reports its actual version and build in Settings.
 - Phone and iPad benchmark scenes now generate synthetic data locally, keeping private calendar fixtures out of app bundles and making the simulator build reproducible from public source.
 

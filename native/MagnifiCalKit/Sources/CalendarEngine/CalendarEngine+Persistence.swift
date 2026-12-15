@@ -44,6 +44,7 @@ extension CalendarEngine {
     /// Nudge a cloud fetch/push (foreground, periodic, or the Connectivity menu's "Sync Now").
     public func syncNow() {
         flushPendingEdits()
+        refreshProviderCalendars()
         cloud?.syncNow()
         registrySync?.syncNow()
     }
@@ -53,8 +54,7 @@ extension CalendarEngine {
     public func refreshConnectivity() {
         importAppleCalendar()
         importICSFeeds(urls: icsFeedURLs?() ?? [])
-        guard cloud != nil else { return }
-        syncMonitor.isSyncing = true
+        syncMonitor.isSyncing = cloud != nil
         syncNow()
     }
 
@@ -447,6 +447,7 @@ extension CalendarEngine {
             return state
         }
 
+        chrome.contentRevision &+= 1
         let updated = merging(editState)
         items.events = updated.events
         items.bands = updated.bands

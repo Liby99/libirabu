@@ -68,10 +68,8 @@ targets:
         Release:
           CODE_SIGN_ENTITLEMENTS: CalendarApp-Release.entitlements
 
-  # iPhone app: a READ-ONLY viewer over the same CloudKit container as the macOS shell
-  # above. It links CalendarEngine (CloudKit sync, constructed with cloudReadOnly: true)
-  # and CalendarRender (the portable scene renderer — Canvas passes + glass overlays);
-  # the AppKit-bound CalendarUI is not linked here, so nothing AppKit compiles for iOS.
+  # Shared iPhone and iPad app. CalendarEngine owns edits and iCloud sync,
+  # CalendarRender provides portable views without the macOS AppKit layer.
   CalendarPhone:
     type: application
     platform: iOS
@@ -83,6 +81,11 @@ targets:
       properties:
         CFBundleDisplayName: MagnifiCal
         UILaunchScreen: {}
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         CADisableMinimumFrameDurationOnPhone: true
@@ -115,6 +118,21 @@ targets:
         # (same Debug/Release split as the macOS target above).
         Release:
           CODE_SIGN_ENTITLEMENTS: CalendarApp-iOS-Release.entitlements
+
+  MobileUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: MobileUITests
+    dependencies:
+      - target: CalendarPhone
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.magnifical.calendar.MobileUITests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: CalendarPhone
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTED_PLATFORMS: iphonesimulator
 
 # Explicit SHARED schemes for the macOS app (CalendarApp target, product "MagnifiCal"). Declared here so
 # they live in xcshareddata (version-controlled + surviving `xcodegen generate`) instead of the
@@ -150,7 +168,7 @@ schemes:
       config: Release
     archive:
       config: Release
-  # iPhone read-only viewer (CalendarPhone target, also product "MagnifiCal").
+  # iPhone and iPad app (CalendarPhone target, also product "MagnifiCal").
   MagnifiCalPhoneDebug:
     build:
       targets:
@@ -159,6 +177,8 @@ schemes:
       config: Debug
     test:
       config: Debug
+      targets:
+        - MobileUITests
     profile:
       config: Debug
     analyze:
