@@ -3,6 +3,32 @@ import SwiftUI
 import WatchConnectivity
 import WatchCalendarCore
 
+#if DEBUG
+/// Synthetic simulator controls are parsed only when the explicit fixture flag
+/// is present. Never consult defaults, the paired phone or a persisted cache.
+struct WatchCalendarFixture: Sendable {
+    enum Availability: String, Sendable { case recent, saved, partial }
+    static let active = WatchCalendarFixture(arguments: ProcessInfo.processInfo.arguments)
+    let zoom: Double
+    let fixedDate: Date?
+    let availability: Availability
+
+    init?(arguments: [String]) {
+        guard arguments.contains("-WatchCalendarFixture") else { return nil }
+        func value(_ key: String) -> String? {
+            guard let i = arguments.firstIndex(of: key), i + 1 < arguments.count else { return nil }
+            return arguments[i + 1]
+        }
+        zoom = WatchCalendarFocus.bounded(Double(value("-WatchCalendarZoom") ?? "") ?? 3)
+        let cal = Calendar(identifier: .gregorian)
+        fixedDate = value("-WatchCalendarDate").flatMap(Int.init).flatMap(cal.watchDate).flatMap {
+            cal.date(bySettingHour: 10, minute: 18, second: 0, of: $0)
+        }
+        availability = Availability(rawValue: value("-WatchCalendarState") ?? "") ?? .recent
+    }
+}
+#endif
+
 /// All decoding, indexing and protected file I/O happen outside Crown interaction.
 private actor WatchCalendarStore {
     #if DEBUG
@@ -71,9 +97,9 @@ final class WatchCalendarReceiver: NSObject, ObservableObject, WCSessionDelegate
     func activate(focusedAt date: Date) {
         focus = date
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-WatchCalendarFixture") {
-            if index == nil { index = Self.fixture(now: date) }
-            reachable = true
+        if let fixture = WatchCalendarFixture.active {
+            if index == nil { index = Self.fixture(now: fixture.fixedDate ?? date, state: fixture.availability) }
+            reachable = fixture.availability != .saved
             return
         }
         #endif
@@ -134,7 +160,7 @@ final class WatchCalendarReceiver: NSObject, ObservableObject, WCSessionDelegate
 
     private func requestLatest() {
         #if DEBUG
-        guard !ProcessInfo.processInfo.arguments.contains("-WatchCalendarFixture") else { return }
+        guard WatchCalendarFixture.active == nil else { return }
         #endif
         guard reachable else { needsRefresh = true; return }
         let calendar = index?.calendar ?? Calendar(identifier: .gregorian)
@@ -165,30 +191,32 @@ final class WatchCalendarReceiver: NSObject, ObservableObject, WCSessionDelegate
     }
 
     #if DEBUG
-    private static func fixture(now: Date) -> WatchCalendarIndex {
+    private static func fixture(now: Date, state: WatchCalendarFixture.Availability) -> WatchCalendarIndex {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = .current
         let anchor = cal.startOfDay(for: now)
         let base = min(19, max(1, cal.component(.hour, from: now)))
+        let checked = state == .saved ? now.addingTimeInterval(-74 * 60) : now
         var days: [WatchCalendarDay] = []
         var events: [WatchCalendarEvent] = []
         for offset in -366...366 {
             guard let date = cal.date(byAdding: .day, value: offset, to: anchor) else { continue }
             let detailed = abs(offset) <= 14
             let slot = abs(offset) % 3 + 1
-            let occupied = offset % 5 != 3
+            let occupied = abs(offset) % 5 != 3
+            let incomplete = state == .partial && (offset == 0 || (5...16).contains(offset))
             days.append(.init(date: cal.watchDateKey(date), activity: occupied ? slot : 0,
-                              hasDetails: detailed, checkedAt: now))
+                              hasDetails: detailed, checkedAt: incomplete ? nil : checked))
             guard occupied && detailed else { continue }
             let titles = ["Studio review", "Press check", "Lunch"]
             for i in 0..<(offset == 0 ? 3 : 1) {
-                let hour = base + i + abs(offset) % 3
-                guard let start = cal.date(bySettingHour: hour, minute: i == 1 ? 15 : 0, second: 0, of: date) else { continue }
+                let hour = base + i * 90 / 60 + abs(offset) % 3
+                guard let start = cal.date(bySettingHour: hour, minute: i == 1 ? 30 : 0, second: 0, of: date) else { continue }
                 events.append(.init(id: "\(offset)-\(i)", title: titles[(slot - 1 + i) % 3],
-                                    start: start, end: start.addingTimeInterval(2700), color: (slot - 1 + i) % 3 + 1))
+                                    start: start, end: start.addingTimeInterval(3600), color: (slot - 1 + i) % 3 + 1))
             }
         }
-        return WatchCalendarIndex(.init(senderID: "fixture", scopeID: "fixture", revision: 1, generatedAt: now,
+        return WatchCalendarIndex(.init(senderID: "fixture", scopeID: "fixture", revision: 1, generatedAt: checked,
                                         timeZoneID: cal.timeZone.identifier, days: days, events: events))
     }
     #endif

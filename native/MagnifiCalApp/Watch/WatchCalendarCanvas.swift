@@ -85,7 +85,7 @@ struct WatchCalendarCanvas: View, Animatable {
     var zoom: Double
     let drag: CGFloat
 
-    var animatableData: Double {
+    nonisolated var animatableData: Double {
         get { zoom }
         set { zoom = newValue }
     }
@@ -97,7 +97,9 @@ struct WatchCalendarCanvas: View, Animatable {
             let z = CGFloat(WatchCalendarFocus.bounded(zoom))
             // Reserve the top right for the system clock on every watch.
             let header = CGRect(x: frame.edge + 7, y: 4, width: size.width * 0.55, height: frame.top - 4)
-            label(&context, scene.headers[level], in: header, size: min(frame.font, frame.compact ? 14 : 17),
+            let longDate = scene.headers[level].count > 11
+            let titleSize: CGFloat = frame.compact ? (longDate ? 12 : 14) : (longDate ? 15 : 17)
+            label(&context, scene.headers[level], in: header, size: min(frame.font, titleSize),
                   color: .watchRose, weight: .bold, leading: true)
             if z < 1 { year(context, progress: z) }
             if z > 0, z < 2 { month(context, zoom: z) }

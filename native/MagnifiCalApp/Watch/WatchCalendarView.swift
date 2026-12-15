@@ -60,7 +60,7 @@ private struct WatchZoomSurface: View {
                 .accessibilityAction(named: "Next day") { focus.move(1, by: .day, in: calendar) }
                 .accessibilityAction(named: "Earlier") { focus.pan(seconds: -3600, in: calendar) }
                 .accessibilityAction(named: "Later") { focus.pan(seconds: 3600, in: calendar) }
-                .accessibilityAction(named: "Today") { focus = WatchCalendarFocus(now: Date()) }
+                .accessibilityAction(named: "Today") { focus = WatchCalendarFocus(now: scene.now) }
         }
     }
 
@@ -109,7 +109,7 @@ private struct WatchZoomSurface: View {
             guard let i = scene.week.indices.first(where: { frame.laneRect($0, progress: 0).contains(point) }) else { return }
             delta = i - scene.selectedLane
         case .day:
-            focus = WatchCalendarFocus(now: Date())
+            focus = WatchCalendarFocus(now: scene.now)
             return
         }
         if delta == 0 { settle(rotation.rounded() + 1) }
