@@ -37,6 +37,7 @@ private actor WatchCalendarStore {
     private let channel: WatchCalendarChannel = .distribution
     #endif
     private var cache: WatchCalendarCache?
+    private var needsPersistence = false
 
     func load(context: Data?, now: Date) -> WatchCalendarIndex? {
         let manager = FileManager.default
@@ -45,7 +46,7 @@ private actor WatchCalendarStore {
         }
         directory.appendPathComponent(channel.cacheDirectory, isDirectory: true)
         let file = directory.appendingPathComponent("Calendar.plist")
-        var changed = false
+        var changed = needsPersistence
         if cache == nil {
             if let bytes = try? Data(contentsOf: file) {
                 cache = try? WatchCalendarCache(restoring: bytes, now: now, channel: channel)
@@ -55,6 +56,7 @@ private actor WatchCalendarStore {
             if cache == nil { cache = WatchCalendarCache(channel: channel) }
         }
 
+        let previous = cache?.index?.snapshot
         changed = cache?.expire(at: now) == true || changed
         if let context {
             do {
@@ -74,9 +76,15 @@ private actor WatchCalendarStore {
                 values.isExcludedFromBackup = true
                 try directory.setResourceValues(values)
                 try cache.encoded().write(to: file, options: [.atomic, .completeFileProtection])
+                needsPersistence = false
             } catch {
-                // If a reset failed to persist, remove the superseded calendar.
-                if cache.index == nil { try? manager.removeItem(at: file) }
+                // Keep a same-scope fallback only. Neither a reset nor a switch
+                // may leave the old calendar available for a later cold launch.
+                needsPersistence = true
+                let next = cache.index?.snapshot
+                if next == nil || next?.senderID != previous?.senderID || next?.scopeID != previous?.scopeID {
+                    try? manager.removeItem(at: file)
+                }
             }
         }
         return cache?.index
