@@ -305,6 +305,7 @@ private struct PhoneMonthDriver: View {
             engine.setMonthProgress(y, pageH: pageH)
         }
         .onScrollPhaseChange { old, new in
+            guard engine.viewport == vp else { return }
             if new == .interacting { // drag only — see PhoneYearDriver
                 pin.cancel()
                 pendingRestore = nil
@@ -477,6 +478,7 @@ private struct PhoneWeekDriver: View {
             engine.setTlScroll(o.y)
         }
         .onScrollPhaseChange { old, new in
+            guard engine.viewport == vp else { return }
             if new == .interacting { // drag only — see PhoneYearDriver
                 pin.cancel()
                 pendingRestore = nil
@@ -610,6 +612,7 @@ private struct PhoneDayDriver: View {
             engine.setDayProgress(x)
         }
         .onScrollPhaseChange { old, new in
+            guard engine.viewport == vp else { return }
             if new == .interacting { // drag only — see PhoneYearDriver
                 pendingRestore = nil
             }

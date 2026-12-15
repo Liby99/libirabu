@@ -20,14 +20,19 @@ extension CalendarEngine {
 
         // A live resize can interrupt a finger swipe without delivering a final scroll phase.
         // Pick the most visible page, leaving engine-driven navigation alone.
-        scroll.liveMonthScrolling = false
-        scroll.liveWeekScrolling = false
-        scroll.liveDayScrolling = false
+        // Retiring a native pager cancels its uncommitted pull. Otherwise a
+        // delayed finger-up can still turn the page on the new display. Preserve
+        // initial layout and any flip already handed off to the animation clock.
+        scroll.daySettleWork?.cancel()
+        scroll = ScrollGestureState(didInitialScroll: scroll.didInitialScroll)
+        if anim.monthFlip == nil {
+            anim.monthFlipShift = 0
+        }
         if anim.monthAnim != nil, anim.monthGlide == nil {
             focus = chrome.displayFocus
             anim.monthAnim = nil
         }
-        if daily.anim != nil, anim.dayTween == nil {
+        if daily.anim != nil, anim.dayTween == nil, anim.dayFlip == nil {
             daily.dom = chrome.displayDom
             daily.anim = nil
         }
@@ -71,7 +76,7 @@ extension CalendarEngine {
 
         if chrome.level == 3 {
             week = weekFor(dom: daily.dom)
-        } else if anim.weekTween == nil {
+        } else if anim.weekTween == nil, anim.weekFlip == nil {
             let start = week * 7 + (old.weekDaysVisible - next.weekDaysVisible) / 2
             week = clamp(start.rounded() / 7, weekBounds.min, weekBounds.max)
         }

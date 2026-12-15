@@ -71,6 +71,55 @@ final class TouchViewportTests: XCTestCase {
         XCTAssertEqual(yearDayW(phone), monthDayW(phone, pin: 0, frac: 0))
     }
 
+    func testFoldingCancelsUnreleasedBoundaryPullsAtEveryZoom() {
+        let cover = view(382, 678), book = view(455, 628)
+        for level in 0 ... 3 {
+            let engine = CalendarEngine()
+            engine.setTouchViewport(cover)
+            engine.year = 2026
+            engine.focus = 0
+            engine.week = engine.weekBounds.min
+            engine.daily.dom = 1
+            engine.z = CGFloat(level)
+            engine.pushChrome()
+            switch level {
+            case 0:
+                engine.setYearScroll(0)
+                engine.beginYearScrollGesture()
+                engine.setYearScroll(-160)
+                XCTAssertTrue(engine.scroll.yearPull?.armed == true)
+            case 1:
+                engine.beginMonthGesture()
+                engine.setMonthProgress(-160, pageH: cover.h)
+                XCTAssertTrue(engine.scroll.monthPull?.armed == true)
+            case 2:
+                engine.beginWeekGesture()
+                engine.setWeekProgress(-160, dayW: 100)
+                XCTAssertTrue(engine.weekFlipArmed)
+            default:
+                engine.beginDayGesture()
+                engine.setDayProgress(-160)
+                XCTAssertTrue(engine.dayFlipArmed)
+            }
+            engine.setTouchViewport(book)
+            XCTAssertFalse(engine.scroll.liveScrolling)
+            XCTAssertNil(engine.scroll.yearPull)
+            XCTAssertNil(engine.scroll.monthPull)
+            XCTAssertNil(engine.scroll.weekPull)
+            XCTAssertNil(engine.scroll.dayPull)
+            XCTAssertEqual(engine.anim.monthFlipShift, 0)
+            // A retiring ScrollView may report an extra end-of-drag after the resize.
+            engine.endYearScrollGesture()
+            engine.endMonthGesture()
+            XCTAssertFalse(engine.endWeekGesture())
+            XCTAssertFalse(engine.endDayGesture())
+            XCTAssertFalse(engine.isFlipping || engine.isMonthFlipping || engine.isWeekFlipping || engine.isDayFlipping)
+            XCTAssertEqual(engine.year, 2026)
+            XCTAssertEqual(engine.focus, 0)
+            XCTAssertEqual(engine.daily.dom, 1)
+        }
+    }
+
     func testReprojectQuarterMonthAndYearScrollDuringResize() {
         let e = CalendarEngine()
         let a = view(486, 940), b = view(820, 720), wide = view(1210, 834)
@@ -185,6 +234,28 @@ final class TouchViewportTests: XCTestCase {
         XCTAssertTrue(engine.weekContainsToday())
         engine.mainTz = "America/Los_Angeles"
         XCTAssertFalse(engine.weekContainsToday())
+    }
+
+    func testTodayFromDecemberYearEdgeCentresCurrentHourEvenWithoutVisibleTimeline() throws {
+        for width: CGFloat in [375, 620, 880] {
+            let engine = CalendarEngine()
+            engine.mainTz = "UTC"
+            engine.now = DeadlineTZ.instant(2026, 11, 18, 15.25)
+            engine.year = 2026
+            engine.focus = 11
+            engine.z = 0
+            engine.setTouchViewport(view(width, 670))
+            engine.scrollY = yearMaxScroll(engine.viewport)
+            XCTAssertEqual(timelineInfo(engine.snapshotInput()).viewH, 0)
+            engine.goToCurrent("day")
+            XCTAssertEqual(engine.chrome.level, 3)
+            XCTAssertTrue(engine.weekContainsToday())
+            XCTAssertEqual(try XCTUnwrap(engine.anim.zoomAnchorHour), 15.25, accuracy: 0.01)
+            engine.z = 3
+            engine.applyZoomAnchor(at: 3)
+            let timeline = timelineInfo(engine.snapshotInput())
+            XCTAssertEqual((timeline.scroll + timeline.viewH / 2) / timeline.hourH, 15.25, accuracy: 0.01)
+        }
     }
 
     func testCurrentDateUsesDestinationYearAndResetsHorizontalMonthScroll() throws {
