@@ -73,22 +73,18 @@ enum TodoFeedBench {
         func changed(_ text: String) -> String {
             TodoIndex.toggleTodoLine(text, line: 1, stamp: stamp)!
         }
-        // Reproduce a committed edit without scheduling a real save or undo.
+        // Use the dashboard's setters, including their normal generation bumps.
+        // The synchronous benchmark exits before deferred persistence runs.
+        let previous = engine.caches.noteGen
         if target == "daily" {
             let key = "2026-01-01"
-            engine.items.dailyNotes[key] = changed(engine.items.dailyNotes[key]!)
-            engine.caches.noteGen &+= 1
+            engine.setDailyNote(key, changed(engine.dailyNote(key)))
         } else {
-            var rich = engine.items.richById["event-0"]!
-            if target == "event" {
-                rich.notes = changed(rich.notes!)
-            } else {
-                let text = rich.occurrenceNotes![occurrence]!
-                rich.occurrenceNotes?[occurrence] = changed(text)
-            }
-            engine.items.richById["event-0"] = rich
-            engine.caches.editGen &+= 1
+            let key = target == "occurrence" ? occurrence : nil
+            let text = key.map { engine.occNote("event-0", $0) } ?? engine.notes("event-0")
+            engine.applyTodoNote(eventId: "event-0", occKey: key, value: changed(text))
         }
+        precondition(engine.caches.noteGen == previous + 1)
     }
 
     private static func fixture(_ count: Int) -> CalendarItems {
