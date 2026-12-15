@@ -24,6 +24,7 @@ each release.
 - A complete provider-calendar refresh can now travel through private iCloud as a read-only display copy. Other devices can search events offline without the provider credentials, and a late refresh cannot undo a deliberate removal.
 - On iPhone and iPad, create and edit timed events, all-day spans, deadlines and recurring series. Confirm which occurrences to delete and undo a change from More.
 - Edit dashboard notes, add attachments, search events, jump to dates, switch calendars and check sync status from the mobile toolbar.
+- Invite guests to a saved event with a custom message. Review and export .ics or .eml files, or use your own outgoing mail service for invitations, updates and cancellations.
 
 ### Fixed
 - An overnight event of up to 24 hours stays on the hourly timeline when imported from an .ics file, even when it crosses New Year’s Eve.
