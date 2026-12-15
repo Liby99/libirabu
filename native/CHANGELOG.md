@@ -28,6 +28,8 @@ each release.
 - Choose Refresh by year for a connected Google or Outlook calendar to preview and load earlier or later events. Your saved copy stays visible until every page arrives.
 
 ### Fixed
+- The January portion of an overnight New Year’s Eve event can be tapped and edited from the correct year.
+- After an event moves, the mobile calendar follows the saved date. Google and Outlook edits now check for stale or incomplete replies before showing a successful save.
 - Reversing a pinch during a zoom keeps the month, week and day columns under your fingers.
 - Search finds earlier and later events from your saved calendars. Opening a result jumps to its date even when the year is outside the toolbar menu.
 - The event grid and invitations agree across daylight saving changes. The mobile editor flags local times skipped when clocks move forward.

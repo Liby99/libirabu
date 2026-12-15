@@ -89,4 +89,46 @@ final class YearBoundaryTests: XCTestCase {
         XCTAssertNotEqual(leap.id, january.id)
         XCTAssertTrue(engine.displayBands(for: 2030).isEmpty)
     }
+
+    func testTimedTailIsTappableOnTheCorrectJanuaryFirst() throws {
+        let engine = CalendarEngine()
+        engine.mainTz = "UTC"
+        let original = engine.newEntry(on: YMD(2026, 11, 31), hour: 23.5)
+        var draft = original
+        draft.title = "Fireworks"
+        draft.end = original.start.addingTimeInterval(7200)
+        let id = try engine.saveEntry(draft, original: original)
+        let first = try XCTUnwrap(engine.eventsOn(2026, 11, 31).first { $0.id == id })
+        XCTAssertEqual(first.endHour, 24)
+        XCTAssertTrue(engine.eventsOn(2026, 0, 1).isEmpty)
+        let tail = try XCTUnwrap(engine.eventsOn(2027, 0, 1).first { $0.id == id })
+        XCTAssertEqual(tail.startHour, 0)
+        XCTAssertEqual(tail.endHour, 1.5)
+        XCTAssertEqual(tail.year, 2027)
+        XCTAssertTrue(engine.displayEvents(for: 2027).isEmpty)
+        XCTAssertEqual(engine.entryDraft(for: tail.id)?.start, original.start)
+    }
+
+    func testImportedAndRepeatingTailsStayInTheirOwnYear() throws {
+        let engine = CalendarEngine()
+        engine.mainTz = "UTC"
+        engine.imported.events = [
+            TimedEvent(id: "external-fireworks", year: 2026, month: 11, day: 31, startHour: 23,
+                       endHour: 25, title: "Fireworks", color: "blue"),
+        ]
+        let original = engine.newEntry(on: YMD(2026, 11, 31), hour: 23.5)
+        var draft = original
+        draft.title = "New Year ferry"
+        draft.recurrence = Repeat(kind: "yearly", n: 1)
+        let id = try engine.saveEntry(draft, original: original)
+        for year in [2026, 2027, 2028] {
+            let day = engine.eventsOn(year, 0, 1)
+            XCTAssertTrue(day.allSatisfy { $0.year == year && $0.startHour == 0 })
+            switch year {
+            case 2026: XCTAssertTrue(day.isEmpty)
+            case 2027: XCTAssertEqual(Set(day.map(\.id)), [id, "external-fireworks"])
+            default: XCTAssertEqual(day.map(\.id), [occKey(id, YMD(2027, 11, 31))])
+            }
+        }
+    }
 }

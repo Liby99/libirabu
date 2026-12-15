@@ -545,10 +545,18 @@ extension CalendarEngine {
         // When an anchor equals the main tz (the common case) conversion is the identity, so a neighbor
         // event just converts back to its own year and is dropped here — same result as the old filter.
         let hiddenT = Self.hiddenTagKeys // View ▸ Filter by Tags
+        var fromDecember: [TimedEvent] = []
         func take(_ e: TimedEvent, _ badge: EventBadges) {
             let d = displayEvent(e)
-            guard d.year == year, tagVisible(d.id, hiddenT) else { return }
-            out.append(d); badgeMap[d.id] = badge
+            if d.year == year {
+                guard tagVisible(d.id, hiddenT) else { return }
+                out.append(d); badgeMap[d.id] = badge
+            } else if d.year == year - 1, d.month == 11, d.endHour > CGFloat(32 - d.day) * 24,
+                      tagVisible(d.id, hiddenT) {
+                // The whole item belongs to December. Its January segments belong to this year's
+                // hit-test index, even when the caller has not yet loaded December for drawing.
+                fromDecember.append(d)
+            }
         }
         for e in items.events where abs(e.year - year) <= 1 {
             if baseHidden(occDate(YMD(e.year, e.month, e.day)), repeatOf(e.id)) {
@@ -589,11 +597,13 @@ extension CalendarEngine {
         // is split into per-day CLAMPED segment copies so its tail is hit-testable + packs on the next day,
         // matching how the overlay renders it. `out` itself stays whole (search / scroll want the full span).
         var byDay: [Int: [TimedEvent]] = [:]
-        for e in out {
-            for s in timedSegments(e) {
+        func index(_ e: TimedEvent) {
+            for s in timedSegments(e) where s.event.year == year {
                 byDay[s.event.month * 100 + s.event.day, default: []].append(s.event)
             }
         }
+        for event in out { index(event) }
+        for event in fromDecember { index(event) }
         caches.event = caches.event.filter { $0.value.gen == caches.editGen }
         caches.event[year] = (caches.editGen, out, badgeMap, byDay)
         return (out, badgeMap, byDay)
