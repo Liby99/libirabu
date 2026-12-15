@@ -23,3 +23,9 @@ Use approved disposable accounts with empty test calendars. These checks involve
 6. Disconnect the network during a paged refresh. The prior complete display remains. Restore connectivity, refresh, relaunch, and verify the Keychain grant and selected calendar survive. Reconnect as a different account and verify replacement is blocked.
 7. Sign out of the provider on Mac. Display copies remain visible on all devices. Explicitly remove the display copy, check the removal propagates and verify that another authorized device does not resurrect it by refreshing. Confirm that deliberate re-selection works after a complete fetch.
 8. Switch MagnifiCal calendars and Apple Accounts while a refresh is active. The old response and grant must stay isolated. Check the signed-out, resolving and wrong-account messages and restore the original account.
+
+## Import identifier cost
+
+On 15 December 2026 an optimized Swift build of the identifier routine and the synthetic test loop produced median times of **222.35 ms before** and **5.23 ms after** for 10,000 imported IDs across five trials. The test checks every resulting ID for equality. The decimal UTF-8 length framing and lowercase SHA-256 contract are unchanged. The previous implementation formatted each digest byte with Foundation. The replacement encodes UTF-8 bytes directly. This measures the identifier step alone and cannot establish a frame-rate improvement.
+
+To run the same comparison in the release package test suite, set `MGC_PROVIDER_ID_BENCH=1` and run `swift test -c release --package-path native/MagnifiCalKit -j 2 --filter ProviderIdentityTests`. The regular suite verifies the same output contract with a smaller workload and fixed vectors for empty components, ambiguous separators and Unicode.
