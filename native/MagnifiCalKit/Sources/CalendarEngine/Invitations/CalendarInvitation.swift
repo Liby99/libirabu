@@ -73,6 +73,7 @@ public extension CalendarEngine {
 
 public enum InvitationError: LocalizedError, Equatable {
     case sender, recipients, subject, invalidText, invalidDate, invalidSettings, changed, storage
+    case keychain
     case connection, unsupportedAuth, login, declined, uncertain, disabled
 
     public var errorDescription: String? {
@@ -85,6 +86,7 @@ public enum InvitationError: LocalizedError, Equatable {
         case .invalidSettings: "Enter your outgoing server, port, username and password."
         case .changed: "The event or account has changed. Reopen this invitation before sending."
         case .storage: "Couldn’t save this invitation’s delivery state. Check device storage."
+        case .keychain: "Couldn’t access the device Keychain. Enter the account without saving, or try again after unlocking."
         case .connection: "Couldn’t connect to the mail server using implicit TLS. Check the host and port."
         case .unsupportedAuth: "Use a mail server offering password authentication over implicit TLS."
         case .login: "The mail server rejected the login. Check the account or app password."
@@ -103,6 +105,7 @@ public struct InvitationMessage: Equatable, Sendable {
     public let text: String
     public let calendar: String
     public let email: String
+    public let eventUID: String
     public let method: Method
     public let sequence: Int
 
@@ -118,6 +121,7 @@ public struct InvitationMessage: Equatable, Sendable {
         else { throw InvitationError.subject }
         guard (0 ... Int(Int32.max)).contains(sequence), occurrence.end.map({ $0 > occurrence.start }) ?? true
         else { throw InvitationError.invalidDate }
+        eventUID = occurrence.uid
         self.sender = from
         self.recipients = addresses
         self.method = method
