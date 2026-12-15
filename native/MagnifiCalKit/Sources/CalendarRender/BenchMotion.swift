@@ -289,6 +289,19 @@ private struct Samples {
 }
 
 public extension BenchMotion {
+    /// The simulator kernel reports the host architecture, so prefer the model
+    /// identifier from CoreSimulator. Always encode a plain string in JSON.
+    internal static func mobileDevice(_ simulator: String?) -> String {
+        if let simulator, !simulator.isEmpty {
+            return simulator
+        }
+        var u = utsname()
+        guard uname(&u) == 0 else { return "unknown" }
+        return withUnsafeBytes(of: &u.machine) { raw in
+            String(decoding: raw.prefix(while: { $0 != 0 }), as: UTF8.self)
+        }
+    }
+
     /// Whitelist only the controls affecting this benchmark. Never copy the full
     /// environment, store path, user tag, or custom fixture filename into a trace.
     static func setup(viewport: Viewport?) -> [String: Any] {
@@ -309,11 +322,7 @@ public extension BenchMotion {
             sysctlbyname("hw.model", &model, &count, nil, 0)
             let device = String(cString: model)
         #else
-            var u = utsname()
-            uname(&u)
-            let device = env["SIMULATOR_MODEL_IDENTIFIER"] ?? withUnsafeBytes(of: &u.machine) { raw in
-                String(decoding: raw.prefix(while: { $0 != 0 }), as: UTF8.self)
-            }
+            let device = mobileDevice(env["SIMULATOR_MODEL_IDENTIFIER"])
         #endif
         var result: [String: Any] = [
             "version": 2, "device": device, "os": ProcessInfo.processInfo.operatingSystemVersionString,

@@ -408,11 +408,7 @@ public final class PhoneBenchRunner {
             let config = "release"
         #endif
         let hz = Int((1000.0 / max(1, budgetMs)).rounded())
-        var u = utsname()
-        uname(&u)
-        let machine = withUnsafeBytes(of: &u.machine) { raw in
-            String(decoding: raw.prefix(while: { $0 != 0 }), as: UTF8.self)
-        }
+        let machine = BenchMotion.mobileDevice(env["SIMULATOR_MODEL_IDENTIFIER"])
         let v = ProcessInfo.processInfo.operatingSystemVersion
         return "\(tag)|\(scene)/\(config)/\(payload)/\(Int(size.width))x\(Int(size.height))@\(hz)"
             + "/device=\(machine)/os=\(v.majorVersion).\(v.minorVersion)"
