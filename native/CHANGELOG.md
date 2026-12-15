@@ -26,6 +26,7 @@ each release.
 - Edit dashboard notes, add attachments, search events, jump to dates, switch calendars and check sync status from the mobile toolbar.
 
 ### Fixed
+- An overnight event of up to 24 hours stays on the hourly timeline when imported from an .ics file, even when it crosses New Year’s Eve.
 - Apple Calendar imports now include all-day events. Invalid or truncated iCalendar feed responses leave the last good calendar visible.
 - Calendar creation, renaming and removal queue up even before iCloud finishes signing in. A delayed receipt can no longer clear a newer calendar change.
 - If the signed-in iCloud account changes, sync pauses to protect local edits and device-only credentials. Signing back in to the original account resumes sync.
