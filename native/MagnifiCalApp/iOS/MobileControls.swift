@@ -22,8 +22,10 @@ struct MobileSearch: View {
                     Section("Go to date") {
                         DatePicker("Date", selection: $date, displayedComponents: .date)
                             .datePickerStyle(.graphical)
+                            .environment(\.calendar, DeadlineTZ.calendar(engine.mainTz))
+                            .environment(\.timeZone, DeadlineTZ.calendar(engine.mainTz).timeZone)
                         Button("Show day") {
-                            let c = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: date)
+                            let c = DeadlineTZ.calendar(engine.mainTz).dateComponents([.year, .month, .day], from: date)
                             if let y = c.year, let month = c.month, let d = c.day {
                                 dismiss()
                                 engine.jumpToDay(y, month - 1, d)
@@ -166,6 +168,14 @@ struct MobileCalendars: View {
                     .disabled(engine.syncMonitor.isSyncing)
                 }
                 Section("Display") {
+                    NavigationLink {
+                        MobileTimeZonePicker(selection: Binding(get: { engine.mainTz }, set: engine.setDisplayTimeZone),
+                                             wallClock: nil)
+                    } label: {
+                        LabeledContent("Time zone", value: engine.mainTz == CalendarTimezones.autoId
+                            ? "Automatic" : engine.mainTz.replacingOccurrences(of: "_", with: " "))
+                    }
+                    .accessibilityIdentifier("display-zone")
                     Toggle("Frame rate monitor", isOn: $frameRate)
                 }
             }

@@ -1320,6 +1320,17 @@ public final class CalendarEngine {
         UserDefaults.standard.bool(forKey: PrefKeys.showHiddenImported)
     }
 
+    /// Mobile display preference. Saved events always keep their fixed source zone.
+    public func setDisplayTimeZone(_ zone: String) {
+        guard zone != mainTz, zone != CalendarTimezones.aoe.id,
+              TimeZone(identifier: DeadlineTZ.iana(zone)) != nil else { return }
+        if !Self.isDemoMode {
+            UserDefaults.standard.set(zone, forKey: PrefKeys.mainTz)
+        }
+        mainTz = zone
+        wake()
+    }
+
     /// A View-menu preference changed (posted via `.calendarViewPrefsChanged`) → invalidate the display
     /// cache and repaint. The pref value itself lives in UserDefaults; this just re-derives the scene.
     public func viewPrefsChanged() {

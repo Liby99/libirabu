@@ -19,6 +19,7 @@ each release.
 ## [Unreleased]
 
 ### Added
+- Search for a city or time zone when editing an event or deadline on iPhone or iPad. Preview its time on your calendar, or change the display zone in Calendars and sync.
 - In Manage calendar accounts, choose whether existing Apple Calendar and iCalendar subscriptions should send display copies to private iCloud. This setting is off until enabled for the active calendar.
 - Connect Google Calendar or Microsoft Outlook from Calendar accounts. Choose calendars to display and create, edit or delete supported events with write access.
 - A complete provider-calendar refresh can now travel through private iCloud as a read-only display copy. Other devices can search events offline without the provider credentials, and a late refresh cannot undo a deliberate removal.

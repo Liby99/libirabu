@@ -201,6 +201,53 @@
             checkToolbar()
         }
 
+        func testCalendarAndEventTimeZones() {
+            func pick(_ link: String, city: String, zone: String) {
+                let button = app.buttons[link].firstMatch
+                if !button.waitForExistence(timeout: 2) || !button.isHittable {
+                    app.collectionViews.firstMatch.swipeUp()
+                }
+                tap(link)
+                let field = app.searchFields.firstMatch
+                XCTAssertTrue(field.waitForExistence(timeout: 5))
+                field.tap()
+                field.typeText(city)
+                let choice = app.buttons["zone-" + zone]
+                XCTAssertTrue(choice.waitForExistence(timeout: 5))
+                capture("Time zone search " + city)
+                choice.tap()
+                XCTAssertTrue(button.waitForExistence(timeout: 5))
+                capture("Selected " + city)
+            }
+
+            tap("calendar-more")
+            tap("Calendars and sync")
+            pick("display-zone", city: "New York", zone: "America/New_York")
+            tap("Done")
+            tap("new-event")
+            title("Sakura meeting")
+            pick("entry-zone", city: "Tokyo", zone: "Asia/Tokyo")
+            let preview = app.staticTexts["entry-local-time"].firstMatch
+            XCTAssertTrue(preview.waitForExistence(timeout: 5))
+            XCTAssertTrue(preview.label.contains("On your calendar"))
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
+            if !app.frame.contains(preview.frame) { app.collectionViews.firstMatch.swipeUp() }
+            XCTAssertTrue(app.frame.contains(preview.frame))
+            capture("Tokyo preview")
+            tap("entry-save")
+            find("Sakura")
+            XCTAssertTrue(app.staticTexts["Sakura meeting"].firstMatch.waitForExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Asia/Tokyo"))
+                .firstMatch.waitForExistence(timeout: 5))
+            capture("Saved meeting")
+            tap("entry-edit")
+            let row = app.buttons["entry-zone"].firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 5))
+            XCTAssertTrue((row.label + String(describing: row.value)).contains("Tokyo"))
+            tap("Cancel")
+            tap("entry-done")
+        }
+
         func testDashboardNote() {
             tap("dashboard")
             tap("NOTE")

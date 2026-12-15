@@ -116,4 +116,40 @@ final class ClockTransitionTests: XCTestCase {
         draft.end = DeadlineTZ.instant(2026, 2, 8, 3.5)
         XCTAssertNil(draft.validationMessage)
     }
+
+    func testZonePickerUsesTheEventDateAndOnlyOffersAutomaticForDisplay() throws {
+        let options = CalendarTimezones.choices(forWallClock: DeadlineTZ.instant(2026, 2, 8, 3.5),
+                                                including: "Europe/Lisbon")
+        XCTAssertEqual(options.first?.id, "AOE")
+        XCTAssertEqual(options.count, Set(options.map(\.id)).count)
+        XCTAssertFalse(options.contains { $0.id == "auto" })
+        XCTAssertTrue(options.contains { $0.id == "Europe/Lisbon" })
+        let ny = try XCTUnwrap(options.first { $0.id == "America/New_York" })
+        XCTAssertTrue(ny.label.contains("UTC−4"))
+        XCTAssertTrue(ny.label.contains("Boston"))
+        let display = CalendarTimezones.choices(forWallClock: nil, including: "America/New_York",
+                                                now: DeadlineTZ.instant(2026, 0, 1, 0))
+        XCTAssertEqual(display.first?.id, "auto")
+        XCTAssertFalse(display.contains { $0.id == "AOE" })
+        XCTAssertTrue(display.contains { $0.id == "America/New_York" && $0.label.contains("UTC−5") })
+    }
+
+    func testFixedZoneIsPreservedAcrossEditAndDisplayChanges() throws {
+        let engine = CalendarEngine()
+        engine.mainTz = "America/New_York"
+        let original = engine.newEntry(on: YMD(2026, 0, 1), hour: 9)
+        var draft = original
+        draft.title = "Sakura meeting"
+        draft.zone = "Asia/Tokyo"
+        let id = try engine.saveEntry(draft, original: original)
+        let stored = try XCTUnwrap(engine.entryDraft(for: id))
+        XCTAssertEqual(stored.zone, "Asia/Tokyo")
+        XCTAssertEqual(stored.start, original.start)
+        let shown = try XCTUnwrap(engine.displayEvents(for: 2025).first { $0.id == id })
+        XCTAssertEqual(shown.day, 31)
+        XCTAssertEqual(shown.startHour, 19)
+        engine.mainTz = "Asia/Kolkata"
+        XCTAssertEqual(engine.displayEvents(for: 2026).first { $0.id == id }?.startHour, 5.5)
+        XCTAssertEqual(engine.entryDraft(for: id), stored)
+    }
 }
