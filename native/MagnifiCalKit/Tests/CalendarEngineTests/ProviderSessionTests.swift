@@ -364,3 +364,82 @@ extension ProviderSessionTests {
         XCTAssertTrue(session.accounts.isEmpty)
     }
 }
+
+extension ProviderSessionTests {
+    /// Exercise all three Graph writes through the same actor, optimistic
+    /// revisions, projection sink and cold-start path used by the shared sheets.
+    func testGraphCreateEditDeleteRoundTripThroughTheDisplayStore() async throws {
+        typealias Object = [String: Any]
+        var grant = token
+        grant["scope"] = "https://graph.microsoft.com/Calendars.ReadWrite https://graph.microsoft.com/User.Read"
+        let profile: Object = ["id": "subject", "mail": "outlook@example.invalid"]
+        let rights: Object = ["id": "office", "name": "Work", "isDefaultCalendar": true, "canEdit": true]
+        let first: Object = [
+            "id": "event-raw-id", "@odata.etag": "W/\"revision-1\"", "isOrganizer": true,
+            "subject": "Prototype", "type": "singleInstance", "attendees": [],
+            "start": ["dateTime": "2026-12-08T18:00:00.0000000", "timeZone": "UTC"],
+            "end": ["dateTime": "2026-12-08T19:00:00.0000000", "timeZone": "UTC"],
+        ]
+        var revised = first
+        revised["@odata.etag"] = "W/\"revision-2\""
+        revised["subject"] = "Prototype review"
+        revised["location"] = ["displayName": "Studio"]
+        func delta(_ revision: Int, _ items: [Object]) -> ProviderFixture.Reply {
+            (200, ["value": items,
+                   "@odata.deltaLink": "https://graph.microsoft.com/v1.0/me/calendarView/delta?$deltatoken=\(revision)"])
+        }
+        let fixture = try ProviderFixture([
+            (200, grant), (200, profile), (200, ["value": [rights]]), delta(0, []),
+            (200, rights), (201, first), delta(1, [first]),
+            (200, rights), (200, first), (200, revised), delta(2, [revised]),
+            (200, rights), (200, revised), (204, [:]),
+            delta(3, [["id": "event-raw-id", "@removed": ["reason": "deleted"]]]),
+        ])
+        let engine = CalendarEngine()
+        engine.year = 2026
+        engine.mainTz = "America/New_York"
+        engine.syncMonitor.account = .connected("identity")
+        let session = ProviderCalendarSession(engine: engine, vault: MemoryProviderVault(), transport: fixture)
+        engine.providerCalendars = session
+        let connected = await session.connect(
+            .microsoft,
+            clientID: CalendarProvider.microsoft.fixtureRegistration.clientID
+        ) { url, _ in
+            let query = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
+            let state = try XCTUnwrap(query.first { $0.name == "state" }?.value)
+            return try XCTUnwrap(URL(string: "msauth.dev.magnifical.calendar://auth?code=fixture&state=\(state)"))
+        }
+        XCTAssertTrue(connected)
+        let source = try XCTUnwrap(session.accounts.first?.calendars.first)
+        await session.select(source)
+        var creation = try session.newEvent(in: source, start: ProviderDates.instant("2026-12-08T18:00:00Z"))
+        creation.draft.title = "Prototype"
+        try await session.commit(creation)
+        let row = try XCTUnwrap(engine.displayEvents(for: 2026).first)
+        XCTAssertEqual(row.startHour, 13)
+        XCTAssertEqual(engine.importedProvenance(row.id)?.label, "Microsoft Outlook")
+        var edit = try session.editEvent(boxID: row.id)
+        edit.draft.title = "Prototype review"
+        edit.draft.location = "Studio"
+        try await session.commit(edit)
+        let changed = try XCTUnwrap(engine.externalSnapshots.first)
+        XCTAssertEqual(changed.provider, .microsoft)
+        XCTAssertEqual(changed.events.first?.boxID, row.id)
+        XCTAssertEqual(changed.events.first?.title, "Prototype review")
+        XCTAssertEqual(changed.events.first?.location, "Studio")
+        let offline = CalendarEngine(cloudReadOnly: true)
+        XCTAssertEqual(offline.externalSnapshots, [changed])
+        let encoded = try String(decoding: JSONEncoder().encode(changed), as: UTF8.self)
+        for secret in ["event-raw-id", "revision-2", "deltatoken", "outlook@example.invalid", "synthetic"] {
+            XCTAssertFalse(encoded.contains(secret))
+        }
+        let deletion = try session.editEvent(boxID: row.id)
+        try await session.commit(deletion, deleting: true)
+        XCTAssertTrue(engine.displayEvents(for: 2026).isEmpty)
+        XCTAssertTrue(try XCTUnwrap(CalendarEngine(cloudReadOnly: true).externalSnapshots.first).events.isEmpty)
+        let calls = await fixture.calls
+        XCTAssertEqual(calls.compactMap(\.httpMethod).filter { $0 != "GET" }, ["POST", "POST", "PATCH", "DELETE"])
+        XCTAssertEqual(calls[9].value(forHTTPHeaderField: "If-Match"), "W/\"revision-1\"")
+        XCTAssertEqual(calls[13].value(forHTTPHeaderField: "If-Match"), "W/\"revision-2\"")
+    }
+}

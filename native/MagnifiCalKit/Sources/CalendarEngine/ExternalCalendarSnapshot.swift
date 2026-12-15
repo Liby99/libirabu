@@ -58,14 +58,27 @@ public struct ExternalCalendarSnapshot: Identifiable, Codable, Equatable, Sendab
         self.events = events
     }
 
-    /// Length framing avoids collisions between identifier components containing separators.
+    private static let hexadecimal = Array("0123456789abcdef".utf8)
+
+    /// Keep this byte format stable across versions. Stored account scopes,
+    /// write grants and display records all depend on the exact digest.
     public static func opaqueID(_ components: String...) -> String {
-        var digest = SHA256()
+        var frame: [UInt8] = []
+        frame.reserveCapacity(components.reduce(0) { $0 + $1.utf8.count + 4 })
         for part in components {
-            digest.update(data: Data("\(part.utf8.count):".utf8))
-            digest.update(data: Data(part.utf8))
+            frame.append(contentsOf: String(part.utf8.count).utf8)
+            frame.append(UInt8(ascii: ":"))
+            frame.append(contentsOf: part.utf8)
         }
-        return digest.finalize().map { String(format: "%02x", $0) }.joined()
+        // This also runs once per imported row during projection. Avoid 32
+        // Foundation formatting operations per identifier on the main actor.
+        var result: [UInt8] = []
+        result.reserveCapacity(64)
+        for byte in SHA256.hash(data: frame) {
+            result.append(hexadecimal[Int(byte >> 4)])
+            result.append(hexadecimal[Int(byte & 15)])
+        }
+        return String(decoding: result, as: UTF8.self)
     }
 }
 
