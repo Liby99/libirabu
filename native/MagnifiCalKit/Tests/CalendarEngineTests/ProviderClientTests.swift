@@ -276,4 +276,21 @@ final class ProviderClientTests: XCTestCase {
             }
         }
     }
+
+    func testAllDayConversionsKeepLocalDatesAtDSTAndAcrossMidnight() throws {
+        let zone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        var draft = try ProviderEventDraft(start: ProviderDates.instant("2026-03-08T01:30:00-05:00"),
+                                           end: ProviderDates.instant("2026-03-09T00:00:00-04:00"))
+        draft.setAllDay(true, zone: zone)
+        XCTAssertEqual(draft.start, try ProviderDates.day("2026-03-08"))
+        XCTAssertEqual(draft.end, try ProviderDates.day("2026-03-09"))
+        draft.setAllDay(false, zone: zone)
+        XCTAssertEqual(draft.start, try ProviderDates.instant("2026-03-08T09:00:00-04:00"))
+        XCTAssertEqual(draft.end, try ProviderDates.instant("2026-03-08T10:00:00-04:00"))
+        draft.start = try ProviderDates.instant("2026-11-01T23:30:00-05:00")
+        draft.end = try ProviderDates.instant("2026-11-02T01:00:00-05:00")
+        draft.setAllDay(true, zone: zone)
+        XCTAssertEqual(draft.start, try ProviderDates.day("2026-11-01"))
+        XCTAssertEqual(draft.end, try ProviderDates.day("2026-11-03"))
+    }
 }

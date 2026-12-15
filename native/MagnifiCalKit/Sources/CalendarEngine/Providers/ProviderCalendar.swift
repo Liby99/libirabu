@@ -184,3 +184,27 @@ enum ProviderDates {
         return date
     }
 }
+
+public extension ProviderEventDraft {
+    /// Preserve the local dates covered by the event across DST and zone offsets.
+    /// Floating days are always GMT midnights in storage and use an exclusive end.
+    mutating func setAllDay(_ enabled: Bool, zone: TimeZone) {
+        guard enabled != allDay else { return }
+        var local = Calendar(identifier: .gregorian)
+        local.timeZone = zone
+        let utc = ProviderDates.utc
+        let source = enabled ? local : utc
+        let target = enabled ? utc : local
+        func date(_ value: Date, hour: Int) -> Date? {
+            var day = source.dateComponents([.year, .month, .day], from: value)
+            day.hour = hour
+            return target.date(from: day)
+        }
+        let last = max(start, end.addingTimeInterval(-1))
+        guard let first = date(start, hour: enabled ? 0 : 9),
+              let final = date(last, hour: enabled ? 0 : 10) else { return }
+        start = first
+        end = enabled ? final.addingTimeInterval(86400) : final
+        allDay = enabled
+    }
+}

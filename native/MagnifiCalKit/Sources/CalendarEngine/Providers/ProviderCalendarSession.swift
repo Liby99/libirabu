@@ -50,6 +50,7 @@ public final class ProviderCalendarSession {
     @ObservationIgnored private var tokens: [String: ProviderTokens] = [:]
     @ObservationIgnored private var windows: [String: ProviderWindow] = [:]
     @ObservationIgnored private var loaded = false
+    @ObservationIgnored private var lastSource: (id: String, provider: CalendarProvider)?
 
     private var session: Session?
     private var connections: [ProviderConnection] = []
@@ -98,6 +99,7 @@ public final class ProviderCalendarSession {
         let target = scope
         if target != session?.scope {
             loaded = false
+            lastSource = nil
             isBusy = false
             connections.removeAll()
             lists.removeAll()
@@ -334,9 +336,33 @@ public final class ProviderCalendarSession {
         return try edit(draft, in: source)
     }
 
+    /// The projection can split an event at day or year boundaries. Every
+    /// display segment identifies the same 64-digit provider occurrence.
+    private func occurrenceID(_ boxID: String) -> String? {
+        let prefix = "external-"
+        guard boxID.hasPrefix(prefix) else { return nil }
+        let digest = boxID.dropFirst(prefix.count).prefix(64)
+        guard digest.count == 64, digest.allSatisfy(\.isHexDigit) else { return nil }
+        return String(digest)
+    }
+
+    func provenance(_ boxID: String) -> CalendarProvider? {
+        guard let id = occurrenceID(boxID) else { return nil }
+        // The drawer may ask every frame while animating. Cache its last immutable
+        // provider label, never the credential, title or event details.
+        if let lastSource, lastSource.id == id {
+            return lastSource.provider
+        }
+        guard let snapshot = engine?.externalSnapshots.first(where: { $0.events.contains { $0.id == id } }),
+              let provider = CalendarProvider(rawValue: snapshot.provider.rawValue) else { return nil }
+        lastSource = (id, provider)
+        return provider
+    }
+
     public func editEvent(boxID: String) throws -> ProviderEventEdit {
+        guard let id = occurrenceID(boxID) else { throw ProviderFailure.unavailable }
         for window in windows.values {
-            if let event = window.events.values.first(where: { $0.row.boxID == boxID }) {
+            if let event = window.events.values.first(where: { $0.row.id == id }) {
                 _ = try event.requireMutable(in: window.calendar)
                 return try edit(ProviderEventDraft(event), in: window.calendar)
             }
