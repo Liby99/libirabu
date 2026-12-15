@@ -68,6 +68,7 @@ each release.
 - Phone and iPad benchmark scenes now generate synthetic data locally, keeping private calendar fixtures out of app bundles and making the simulator build reproducible from public source.
 - On iPhone and iPad, events copied from another device show their calendar, location, complete date range and whether the original is editable here.
 - Calendar events without editing access show Check access on Mac, iPhone and iPad.
+- Checking a task on a busy dashboard now updates only the affected notes and projects.
 
 ## [0.6.0] — 2026-10-15
 
