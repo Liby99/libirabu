@@ -19,11 +19,13 @@ import Observation
     /// True only when this build is signed with the iCloud entitlement — otherwise sync never runs and
     /// the menu shows "local only". Mirrors CloudSync.isEntitled without importing CloudKit here.
     public let cloudEnabled: Bool
+    var account: CalendarAccount
 
     private var ticker: Timer?
 
     public init(cloudEnabled: Bool) {
         self.cloudEnabled = cloudEnabled
+        account = cloudEnabled ? .resolving : .localOnly
         let t = UserDefaults.standard.double(forKey: Self.lastAtKey)
         if t > 0 {
             lastSyncedAt = Date(timeIntervalSince1970: t)
