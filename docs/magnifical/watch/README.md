@@ -1,10 +1,12 @@
 # MagnifiCal on Apple Watch
 
-**Design study · 15 December 2026.** The watch opens on a dark calendar. Turning the Digital Crown changes the scale of the same date, from a year of activity down to the hours of one day. Touch moves through time.
+**Native preview · 15 December 2026.** The watch opens on a dark calendar. Turning the Digital Crown changes the scale of the same date, from a year of activity down to the hours of one day. Touch moves through time.
 
 ![Four dark watch screens zoom from 2026 through December and the week of December 13 to the timeline of Tuesday the 15th. Below are a mid-turn frame, the 40 mm screen, a saved day and a partial month.](watch.svg)
 
 [Try the offline Crown study](index.html) with the slider, scroll wheel or keyboard. [Open the full board](watch.svg) to compare sizes. Both use a fictional calendar. The board is a proposal for watchOS, with no live data, signing or native UI.
+
+[See the native simulator results](validation/README.md) and [installation steps](../install.md).
 
 ## One journey, in either direction
 
