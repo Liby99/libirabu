@@ -66,6 +66,12 @@ def check_scene(report, scene, phases):
                       for i, name in enumerate(names) if name == "pinch-in"), "missing release phase")
         for p in phases:
             if p["phase"] == "pinch-release":
+                if "setup" in report and scene == "pinch-interrupt":
+                    start, end = p["release_zoom"]
+                    check(1.67 <= start <= 1.69 and start < end < 2, "pinch release never advanced")
+                    x, y = p["reversal_shift_points"]
+                    check(abs(x) <= 0.5 and abs(y) <= 0.5,
+                          f"pinch reversal shifted the calendar by ({x:.2f}, {y:.2f}) points")
                 continue
             if mobile or "setup" in report or "zoom_range" in p:
                 lo, hi = p["zoom_range"]
@@ -73,6 +79,18 @@ def check_scene(report, scene, phases):
                 check(lo < 0.5 and hi >= threshold, f"{p['phase']} skipped a zoom level")
     elif mobile:
         raise ValueError(f"unknown mobile scene {scene}")
+    elif scene in ("dash-toggle", "dash-edit"):
+        if scene == "dash-edit":
+            expected = ["dashboard-edit"]
+        elif "CC_BENCH_DASH_PERIOD" in settings or "setup" not in report and names == ["dashboard-repeat"]:
+            expected = ["dashboard-repeat"]
+        else:
+            expected = ["dashboard-open", "dashboard-close"] * 3
+        check(names == expected, "incomplete dashboard gesture sequence")
+        if "setup" in report:
+            level = 2 if settings.get("CC_BENCH_DASH_LEVEL") == "week" else 1
+            check(all(p.get("zoom_range") == [level, level] for p in phases), "wrong dashboard level")
+
 
 
 def travel_metrics(phase, ticks):
@@ -137,8 +155,8 @@ def analyze(report, simulator=False, expected_scene=None):
                   "late_run": phase["longest_late_burst"]}
         # Very short releases can have only one tick and no full interval.
         values["p95_ms"] = phase.get("p95_ms", max(gaps))
-        if "progress" in phase or ("setup" in report and name != "pinch-release" and
-                                   (scene in PINCH or scene in LEVEL)):
+        measured = scene in LEVEL or scene in PINCH or name in ("dashboard-open", "dashboard-close")
+        if "progress" in phase or ("setup" in report and measured and name != "pinch-release"):
             values.update(travel_metrics(phase, ticks))
         for key, value in values.items():
             check(number(value) and value >= 0, f"{name} invalid {key}")
@@ -148,6 +166,8 @@ def analyze(report, simulator=False, expected_scene=None):
 
 def signature(report):
     check("setup" in report, "comparison needs fresh reports with matching capture settings")
+    check(report["setup"].get("payload") in ("display", "dense", "empty", "bands", "todos"),
+          "comparison needs an identifiable synthetic payload")
     return (report["scene"], report["environment"], report["size_points"], report["budget_ms"],
             report.get("visible_at_end"), report["setup"],
             [p["phase"] for p in report["motion"]["phases"]])

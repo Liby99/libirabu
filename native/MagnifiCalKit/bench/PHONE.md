@@ -160,7 +160,10 @@ Mac reports are marked in `environment` and are suitable for functional checks o
   subtracts one. Adaptive refresh and power limits can change the actual cadence.
 - `worst_500ms_fps` is the lowest callback rate in a complete half-second inside one
   gesture. It is omitted for shorter gestures. `interrupted_settles` should reach
-  three for `bench-pinch-interrupt`. Check it before trusting an interruption run.
+  three for `bench-pinch-interrupt`. The release must actually advance between its
+  two `release_zoom` readings. At reversal `reversal_shift_points` records the
+  horizontal and vertical displacement at identical zoom before any new input.
+  The checker flags a jump over half a point on either axis.
 - With `CC_PROF=1`, `gestureBegin` and `gestureEnd` mark each phase. The
   `2a_timedLayers` layer measures event packing and placement including label lookup.
 
@@ -185,7 +188,8 @@ Version 2 measures actual engine progress on each callback. A value of 0 represe
 position and 1 the requested destination in either direction. `stop_progress` samples the end of input
 and `settled_progress` checks again after the dwell. A skipped middle, reversal or missed landing fails.
 The pinches stop when they reach the target, including on the shorter return from an interrupted snap.
-On Mac, the motion trace counts at most one evaluation per engine animation clock cycle. Legacy
+On Mac, the six settled dashboard toggles also track actual panel progress.
+The motion trace counts at most one evaluation per engine animation clock cycle. Legacy
 `BenchStats` fields still use SwiftUI dates.
 
 For comparison use at least three runs of the **same scene** per revision, with the same machine,

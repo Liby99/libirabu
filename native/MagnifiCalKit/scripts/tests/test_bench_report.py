@@ -63,6 +63,7 @@ class BenchReportTests(unittest.TestCase):
             phase = dict(base, phase=name, index=i + 1, start_ms=i * 120, zoom_range=[0, 1.68])
             if name == "pinch-release":
                 del phase["progress"]
+                phase.update(release_zoom=[1.68, 1.687], reversal_shift_points=[0, 0])
             phases.append(phase)
         report["motion"]["interrupted_settles"] = 3
         analyze(report)
@@ -70,8 +71,31 @@ class BenchReportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "interrupted"):
             analyze(report)
         report["motion"]["interrupted_settles"] = 3
+        phases[4]["release_zoom"] = [1.68, 1.68]
+        with self.assertRaisesRegex(ValueError, "never advanced"):
+            analyze(report)
+        phases[4].update(release_zoom=[1.68, 1.687], reversal_shift_points=[-75.06, 0])
+        with self.assertRaisesRegex(ValueError, "shifted"):
+            analyze(report)
         phases.pop(4)
         with self.assertRaisesRegex(ValueError, "missing release"):
+            analyze(report)
+
+    def test_dashboard_requires_complete_panel_travel_and_expected_level(self):
+        report = capture()
+        report.update(environment="mac-window", scene="bench-dash-toggle")
+        phases = report["motion"]["phases"]
+        phases[:] = [dict(phases[0], phase=name, index=i + 1, start_ms=i * 120, zoom_range=[1, 1])
+                     for i, name in enumerate(["dashboard-open", "dashboard-close"] * 3)]
+        analyze(report)
+        phases[0]["settled_progress"] = 0.5
+        with self.assertRaisesRegex(ValueError, "did not land"):
+            analyze(report)
+        phases[0].update(settled_progress=1, zoom_range=[2, 2])
+        with self.assertRaisesRegex(ValueError, "dashboard level"):
+            analyze(report)
+        phases.pop()
+        with self.assertRaisesRegex(ValueError, "gesture sequence"):
             analyze(report)
 
     def test_active_callbacks_can_hide_stalled_positions(self):

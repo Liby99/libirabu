@@ -22,6 +22,8 @@ public final class BenchMotion {
         var ticks: [Tick] = []
         var stopProgress: Double?
         var settledProgress: Double?
+        var releaseZoom: [CGFloat]?
+        var reversalShift: [CGFloat]?
     }
 
     private var phases: [Phase] = []
@@ -186,6 +188,8 @@ public final class BenchMotion {
                 report["stop_progress"] = stop
                 report["settled_progress"] = settled
             }
+            report["release_zoom"] = phase.releaseZoom
+            report["reversal_shift_points"] = phase.reversalShift
             reports.append(report)
         }
         guard !reports.isEmpty else { return nil }
@@ -352,12 +356,23 @@ public extension BenchMotion {
         for _ in 0 ..< 3 {
             for zoomIn in [true, false] {
                 let reversing = interrupt && zoomIn
+                let before = interrupt && !zoomIn ? engine.snapshotInput() : nil
                 engine.demoMagnify(delta: 0, atView: pt, began: true, ended: false)
+                if var before, phases.last?.settling == true {
+                    // Cancel samples wall time. Evaluate both sets of anchors at the
+                    // exact same zoom to isolate jumps before the new fingers move.
+                    let after = engine.snapshotInput()
+                    before.z = after.z
+                    let old = timelineInfo(before), new = timelineInfo(after)
+                    phases[phases.count - 1].reversalShift = [
+                        new.x0 - old.x0, (new.tlTop - new.scroll) - (old.tlTop - old.scroll),
+                    ]
+                }
                 let target: CGFloat = zoomIn ? (reversing ? 1.68 : 3) : 0
                 let distance = target - engine.z
                 let count = max(1, Int((CGFloat(steps) * abs(distance) / 3).rounded()))
-                let ratio = pow(CGFloat(2), distance / CGFloat(count))
-                let delta = engine.pinchDelta(ratio: ratio, spreadPerLevel: 2)
+                let ratio = pow(CGFloat(3), distance / CGFloat(count))
+                let delta = engine.pinchDelta(ratio: ratio, spreadPerLevel: 3)
                 track(zoomIn ? "pinch-in" : "pinch-out", from: engine.z, to: target) { engine.z }
                 for _ in 0 ..< count {
                     engine.demoMagnify(delta: delta, atView: pt, began: false, ended: false)
@@ -371,9 +386,14 @@ public extension BenchMotion {
                 if engine.isAnimating, abs(engine.z - engine.z.rounded()) > 0.0001 {
                     begin("pinch-release", settling: true)
                 }
+                let released = engine.z
                 await pause(reversing ? 0.055 : 0.35)
-                if reversing, engine.isAnimating {
-                    interruptedSettles += 1
+                if reversing, phases.last?.settling == true {
+                    phases[phases.count - 1].releaseZoom = [released, engine.z]
+                    // A tween may exist without having drawn even one moving frame.
+                    if engine.isAnimating, engine.z > released, engine.z < released.rounded() {
+                        interruptedSettles += 1
+                    }
                 }
                 end()
             }

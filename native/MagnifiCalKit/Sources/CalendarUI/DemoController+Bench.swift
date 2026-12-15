@@ -289,7 +289,10 @@ extension DemoController {
         } else {
             for _ in 0 ..< 6 { // 3 full open/close cycles
                 engine.toggleDashPin()
-                motion.begin(engine.dashPinned ? "dashboard-open" : "dashboard-close")
+                let open = engine.dashPinned
+                motion.track(open ? "dashboard-open" : "dashboard-close", from: open ? 0 : 1, to: open ? 1 : 0) {
+                    engine.dashPin
+                }
                 // Keep the render loop awake through the 0.3s tween + a short settle (the wake loop
                 // is what a real ⌘B gets from the tween's own animation pump). The MOVING window
                 // records only the tween itself — deferred content that fills in on the settled

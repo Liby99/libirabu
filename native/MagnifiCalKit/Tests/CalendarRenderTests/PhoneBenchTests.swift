@@ -195,6 +195,11 @@ final class PhoneBenchTests: XCTestCase {
         var turns: [CGFloat] = []
         await motion.runPinch(engine: engine, size: size, interrupt: true, steps: 8) { delay in
             if delay == 0.055 {
+                let now = Date()
+                _ = engine.sceneInput(at: now.addingTimeInterval(-delay), viewport: engine.viewport)
+                motion.tick(zoom: engine.z)
+                _ = engine.sceneInput(at: now, viewport: engine.viewport)
+                motion.tick(zoom: engine.z)
                 turns.append(engine.z)
             }
         }
@@ -204,6 +209,16 @@ final class PhoneBenchTests: XCTestCase {
         XCTAssertEqual(motion.moves.count, 6)
         let report = try XCTUnwrap(motion.results(budgetMs: 1000 / 120))
         XCTAssertEqual(report["interrupted_settles"] as? Int, 3)
+        let phases = try XCTUnwrap(report["phases"] as? [[String: Any]])
+        let releases = phases.filter { $0["phase"] as? String == "pinch-release" }
+        XCTAssertEqual(releases.count, 3)
+        for release in releases {
+            let zoom = try XCTUnwrap(release["release_zoom"] as? [CGFloat])
+            XCTAssertEqual(zoom[0], 1.68, accuracy: 0.001)
+            XCTAssertGreaterThan(zoom[1], zoom[0])
+            XCTAssertLessThan(zoom[1], 2)
+            XCTAssertEqual(release["reversal_shift_points"] as? [CGFloat], [0, 0])
+        }
     }
 
     func testWidePadReportsInapplicableHorizontalGesturesWithoutCreditingIdleFrames() async throws {
@@ -251,6 +266,8 @@ final class PhoneBenchTests: XCTestCase {
                 previous = engine.z
             }
             let result = try XCTUnwrap(motion.results(budgetMs: 1000 / 120))
+            // No sceneInput ticks during the release. An armed tween is insufficient.
+            XCTAssertEqual(result["interrupted_settles"] as? Int, 0)
             let phases = try XCTUnwrap(result["phases"] as? [[String: Any]])
             let legs = phases.filter { $0["phase"] as? String != "pinch-release" }
             XCTAssertEqual(legs.count, 6)
