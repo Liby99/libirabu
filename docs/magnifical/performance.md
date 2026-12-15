@@ -50,3 +50,29 @@ For the Mac, run `./scripts/bench-suite.sh` on an unobstructed display. Use `PAY
 ## Remaining acceptance work
 
 Repeat each scene at least three times on physical 60 Hz and ProMotion displays, including both iPad Pro sizes. Capture actual presentations with Instruments, correlate Animation Hitches, Time Profiler, SwiftUI and gesture markers, and check the full composition including glass, shadows, selection and the release frame. Cover Reduce Motion, resizes, inspector transitions and large incoming sync batches. Follow the [validation matrix](validation.md). Keep personal calendars, screenshots and traces out of commits.
+
+## Adaptive motion follow-up on December 15
+
+The first captures above predate per-window touch geometry. Keep them as the fixed-layout
+baseline. The newer `calendar-bench adaptive` workload uses the actual three-, five- and
+seven-day windows, the phone's full-width day and the iPad's available calendar width
+after docking the dashboard. See the [offline commands and frame indices](../../native/MagnifiCalKit/bench/PHONE.md#review-adaptive-frames-offscreen-on-a-mac).
+
+- `cfcafd6` measures actual mirror position during a gesture and again after the dwell.
+  A full-size iPad that fits all 31 columns reports the horizontal sweep as skipped.
+  The reverse pinch travels to year view without spending the rest of its input loop
+  clamped at zero. On Mac, repeated evaluations of the same frozen animation clock
+  no longer add active callbacks. The legacy SwiftUI timestamp fields remain available.
+- `scripts/bench_report.py` summarizes individual or repeated captures and compares
+  matched runs. All 18 saved synthetic reports from the earlier runs could be read
+  offline. They lack the new travel samples and cannot serve as version 2 baselines.
+- In a focused Debug pass on the Mac, two offscreen `adaptive display` runs used 730 timed
+  events and 143 bands. Of 144 frames, 134 matched byte for byte. The ten remaining
+  phone images differed on one to 14 pixels each by a maximum of one unit per 8-bit
+  channel. These repeated runs test reproducibility. They do not establish a speedup.
+  The comparator rejected a missing frame, a window size mismatch and a swapped day
+  frame even with the optional rounding allowance.
+- The geometry tests move a noon event through zoom seams in both directions, check
+  outgoing and incoming month alignment, and inspect the day crossfade and landing
+  over 60 steps in six window configurations. Native compositing, interactive resizing
+  and actual display presentations still need hardware validation.

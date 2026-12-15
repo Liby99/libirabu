@@ -199,3 +199,33 @@ is one refresh period for first wait, longest gap or time frozen mid-gesture, a 
 p95, three estimated misses per second, two successive late intervals, or five percentage points
 of travel in one step. These are screening thresholds. Inspect the corresponding trace and verify
 physical presentation before making a performance claim.
+
+## Review adaptive frames offscreen on a Mac
+
+```sh
+frames=$(mktemp -d /tmp/magnifical-adaptive.XXXXXX)
+SWIFT_DETERMINISTIC_HASHING=1 swift run -j 2 -c release calendar-bench adaptive display "$frames"
+# Repeat on the other revision using another empty directory, then compare both directories.
+swift run -j 2 -c release calendar-bench compare "$before" "$after"
+```
+
+The adaptive sweep uses the real touch viewport and safe-area calculations. It centres July 15
+for a 402 × 874 phone and both iPad Pro portrait sizes, with the calendar at full width and
+beside a docked dashboard, plus the 1376 × 1032 landscape calendar. The 3-, 5- and 7-day week
+windows use the same date. This command also times week and day swipes. Timings cover only the
+event overlay body. The original `overlay` command retains its fixed geometry for historical runs.
+
+The 144 snapshots use the shared grid, events, deadline dots and labels, gutter and current-time
+layers. They exclude native navigation, the actual dashboard, system effects and the compositor.
+Use the same OS, time zone, locale, scale, toolchain, fixture and build mode for both captures.
+
+| PNG index | State |
+|---|---|
+| 0–5 | Month, 45% month turn, zoom 1.65, week, zoom 2.55, day |
+| 6–8 | Year, zoom 0.55, 85% month turn |
+| 9–11 | Half-week slide, half-day slide, following day at rest |
+
+Comparison requires matching nonempty capture sets, image geometry and pixels. Some runs
+vary by a single 8-bit channel unit along antialiased edges. Inspect the output, then use
+`--allow-rounding` only for those runs. It still rejects a change greater than one unit or
+a changed area greater than 0.01 percent of any image.
