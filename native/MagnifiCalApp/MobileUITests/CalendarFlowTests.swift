@@ -88,6 +88,30 @@
             capture("Offline accounts")
         }
 
+        private func dismissTabletExport(_ kind: String) {
+            // The two-column iPad picker can reopen in a tag or read-only folder without
+            // a Save button. Its filename distinguishes a fresh export from a stale sheet.
+            let filename = app.textFields["DOCPicker.filenameTextField"].firstMatch
+            XCTAssertTrue(filename.waitForExistence(timeout: 10))
+            let expected = kind == "calendar" ? ["invite", "invite.ics"] : ["invitation", "invitation.eml"]
+            let name = filename.value as? String ?? ""
+            XCTAssertTrue(expected.contains(name), "Files proposed '\(name)' for the \(kind) export")
+            capture("Export " + kind)
+
+            // Files lives in a separate process. Its top-left Cancel reports a valid
+            // frame even when XCTest reports both it and the covered composer as unhittable.
+            let controls = app.buttons.matching(identifier: "Cancel").allElementsBoundByAccessibilityElement
+            let frames = controls.map(\.frame).filter { !$0.isEmpty }
+            guard let close = frames.min(by: { $0.minY < $1.minY }) else {
+                XCTFail("Missing Files picker close button")
+                return
+            }
+            app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: close.midX - app.frame.minX, dy: close.midY - app.frame.minY)).tap()
+            XCTAssertTrue(filename.waitForNonExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["invite-export-email"].wait(for: \.isHittable, toEqual: true, timeout: 5))
+        }
+
         func testInvitationReviewAndExport() {
             tap("new-event")
             title("Ferry")
@@ -110,6 +134,10 @@
             capture("Invitation review")
             for kind in ["calendar", "email"] {
                 tap("invite-export-" + kind)
+                if UIDevice.current.userInterfaceIdiom == .pad {
+                    dismissTabletExport(kind)
+                    continue
+                }
                 let save = app.buttons["Save"].firstMatch
                 XCTAssertTrue(save.waitForExistence(timeout: 10))
                 capture("Export " + kind)
