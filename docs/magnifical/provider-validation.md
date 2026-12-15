@@ -17,6 +17,12 @@ Run `swift test --package-path native/MagnifiCalKit -j 2 --filter ProviderCovera
 
 A successful expansion re-reads the entire continuous interval, even after a long jump. The session never infers coverage for an unfetched gap from two non-contiguous results. The display store remains responsible for reconciling incoming copies from other devices. The provider transport rejects malformed pages, repeated continuation links and responses requiring more than 1,000 pages in a single request chain. A failed year expansion can be retried explicitly. Its proposed year is kept in the open sheet and becomes part of future refreshes only when the new display copy is saved.
 
+## Write and time-zone checks
+
+The provider fixtures verify conditional writes, partially returned pages, a changed preflight with an unchanged entity tag, and delayed update or delete visibility. A stale readback leaves the display intact, discards the stale in-memory event versions for that window and makes the next refresh download the entire calendar range. A moved overnight continuation must resolve to the saved event’s canonical ID. The package test checks the resulting selection, while the mobile sheet transitions still need device testing.
+
+The date fixtures cover explicit UTC offsets, Google IANA and Outlook Windows time zones, subsecond boundaries and both DST transitions. They inspect the JSON to confirm that changing only the end leaves a differently zoned start, notes, attachments and location untouched. Outlook events with multiple locations or structured room details reject a plain-text location change even if the extra data appears only during preflight.
+
 ## Signed-device acceptance
 
 Use approved disposable accounts with empty test calendars. These checks involve live grants and writes and require explicit permission. Keep production iCloud and personal calendars out of testing.
