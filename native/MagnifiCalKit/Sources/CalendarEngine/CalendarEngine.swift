@@ -733,7 +733,7 @@ public final class CalendarEngine {
         // Gutter hide: the scene lays out `gutterShift` wider than the real window (the view slides
         // the whole stack left by the same amount) — inflate ONLY the SceneInput's viewport; the
         // stored `viewport` stays window-real (setViewport's same-size guard depends on it).
-        let sceneVp = gutterShift > 0.01 ? Viewport(w: viewport.w + gutterShift, h: viewport.h) : viewport
+        let sceneVp = gutterShift > 0.01 ? Viewport(w: viewport.w + gutterShift, h: viewport.h, touch: viewport.touch) : viewport
         var g = SceneInput(z: z, focus: focus, week: week, vp: sceneVp, scrollY: scrollY, tlScroll: tlScroll,
                            now: now, year: year, hover: blockHoverOverride() ?? hover, weekHourH: weekHourH,
                            daily: daily,
@@ -970,12 +970,15 @@ public final class CalendarEngine {
     }
 
     public func setViewport(_ size: CGSize) {
-        let vp = Viewport(w: size.width - Layout.padLeft - Layout.padRight, h: size.height)
+        setViewport(Viewport(w: size.width - Layout.padLeft - Layout.padRight, h: size.height))
+    }
+
+    func setViewport(_ vp: Viewport) {
         // No-op guard: AppKit calls CatcherView.layout() (→ setViewport) on EVERY display cycle while the
         // calendar renders, and `sceneInput` already keeps `viewport` current each frame. Waking on a
         // same-size call created a layout→wake→render→layout feedback loop that pinned the CPU and
         // defeated the idle pause. Only act on a real resize (or the first layout).
-        if scroll.didInitialScroll, vp.w == viewport.w, vp.h == viewport.h {
+        if scroll.didInitialScroll, vp == viewport {
             return
         }
         wake() // genuine resize / initial layout → re-render the scene
@@ -1289,9 +1292,9 @@ public final class CalendarEngine {
     /// scroll (a `anim.scrollTween`, like jumpToDay) rather than snapping — used when the cursor walks off
     /// the visible region.
     func ensureMonthVisible(_ m: Int, animated: Bool) {
-        let cTop = yearFrame(m, viewport, 0).bandY - Layout.yearTop // scroll-independent content top
+        let cTop = yearFrame(m, viewport, 0).bandY - viewport.yearTop // scroll-independent content top
         let h = 4 * Layout.trackH
-        let viewTop = Layout.yearTop, viewBottom = viewport.h - Layout.bottomPad
+        let viewTop = viewport.yearTop, viewBottom = viewport.h - viewport.bottomPad
         // On-screen top = viewTop - scrollY + cTop. Keep [top, top+h] within [viewTop, viewBottom].
         let maxScrollForVisible = cTop // any more → top clips above
         let minScrollForVisible = cTop + h - (viewBottom - viewTop) // any less → bottom clips below
