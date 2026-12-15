@@ -28,6 +28,7 @@ each release.
 - Choose Refresh by year for a connected Google or Outlook calendar to preview and load earlier or later events. Your saved copy stays visible until every page arrives.
 
 ### Fixed
+- Reversing a pinch during a zoom keeps the month, week and day columns under your fingers.
 - Search finds earlier and later events from your saved calendars. Opening a result jumps to its date even when the year is outside the toolbar menu.
 - The event grid and invitations agree across daylight saving changes. The mobile editor flags local times skipped when clocks move forward.
 - All-day trips and repeating events that cross New Year’s Day stay visible in January. Opening either end shows the full date range and edits the same event.
