@@ -19,6 +19,7 @@ each release.
 ## [Unreleased]
 
 ### Added
+- On iPhone and iPad, tap a checkbox in a dashboard or event note to complete a task. Add a note to one occurrence of a repeating event without changing the rest of the series.
 - Compare saved events, notes and external date coverage on two devices with a local code for each group. Open Compare devices in Account on Mac or Calendars and sync on iPhone and iPad.
 - Search for a city or time zone when editing an event or deadline on iPhone or iPad. Preview its time on your calendar, or change the display zone in Calendars and sync.
 - In Manage calendar accounts, choose whether existing Apple Calendar and iCalendar subscriptions should send display copies to private iCloud. This setting is off until enabled for the active calendar.
@@ -30,6 +31,8 @@ each release.
 - Choose Refresh by year for a connected Google or Outlook calendar to preview and load earlier or later events. Your saved copy stays visible until every page arrives.
 
 ### Fixed
+- A tap on a dashboard task can be undone. If a synced edit moves a different task into its place, the dashboard refreshes without checking the wrong line.
+- Opening a repeating event from the continuation of a calendar bar uses the same occurrence note on both sides of the month boundary.
 - Google and Outlook refreshes handle moved or cancelled recurring events and recover from expired sync tokens. An event that changed while you were editing is protected from stale updates.
 - Events that fall between repeated midnights during historical time zone changes now appear in the right day.
 - A missing or damaged iCloud display copy is retried without clearing the last verified events. The last successful fetch date stays put while the copy is missing.

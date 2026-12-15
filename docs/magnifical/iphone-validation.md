@@ -27,3 +27,9 @@ The invitation check opens each Files sheet and dismisses it without saving. Ind
 Live account behavior, real mail clients and device presentation timing are separate checks. The five [Duo layouts](duo.md) remain a design study.
 
 The 11-inch iPad Pro simulator passed the time-zone flow and Compare devices with a saved event and undo. Inspect only the comparison form in the accessibility tree. The iPad calendar stays visible on either side of the form. Share codes manually if the underlying calendar contains private details.
+
+## Notes and recurring events
+
+The third-generation SE test used two identically named tasks after a heading and a blank line. It checked the second task, reopened the raw note to verify the completion time, then unchecked it. In a separate flow, a weekly event received a series note and a different occurrence note. Completing the occurrence task left the series task unchanged after dismissing and reopening the event.
+
+On this 375-point phone the system sheet scaled a proposed 44-point button to 42.12 points. Both flows passed with a 48-point minimum and assertions on the actual tappable bounds. The release build uses the same control sizes. The tests exercise a demo store. Cross-device delivery still requires separate verification.

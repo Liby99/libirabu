@@ -17,6 +17,8 @@ struct PhoneEventSheet: View {
     @State private var hasSaved = false
     @State private var providerEditor = false
     @State private var inviting = false
+    @State private var occurrenceOnly = false
+    @State private var editingNote: MobileScopeNote?
 
     var body: some View {
         let _ = engine.noteEdits.gen
@@ -79,10 +81,39 @@ struct PhoneEventSheet: View {
                 }
 
                 // ── Notes: native, selectable markdown ──
-                if !d.notes.isEmpty {
+                if let local {
+                    let repeating = local.recurrence != nil
+                    if let draft = engine.itemNoteDraft(for: boxId, occurrence: repeating && occurrenceOnly) {
+                        if repeating {
+                            Divider()
+                            Picker("Note scope", selection: $occurrenceOnly) {
+                                Text("Series notes").tag(false)
+                                Text("This occurrence").tag(true)
+                            }
+                            .pickerStyle(.segmented)
+                            .accessibilityIdentifier("note-scope")
+                            Button {
+                                editingNote = MobileScopeNote(draft: draft, title: occurrenceOnly
+                                    ? "Occurrence note" : "Series notes")
+                            } label: {
+                                Label(
+                                    draft.text.isEmpty ? "Write a note" : "Edit note",
+                                    systemImage: "square.and.pencil"
+                                )
+                                .frame(minHeight: 44)
+                            }
+                            .accessibilityIdentifier("edit-item-note")
+                        } else if !draft.text.isEmpty {
+                            Divider()
+                        }
+                        if !draft.text.isEmpty {
+                            PhoneMarkdown(note: draft, engine: engine, accent: theme.eventBorder(d.color), theme: theme)
+                        }
+                    }
+                } else if !d.notes.isEmpty {
                     Divider()
-                    PhoneMarkdown(text: d.notes, accent: theme.eventBorder(d.color), theme: theme,
-                                  attachments: engine.attachments)
+                    PhoneMarkdown(text: ManagedNote.flattenManaged(d.notes), accent: theme.eventBorder(d.color),
+                                  theme: theme, attachments: engine.attachments)
                 }
                 if let local {
                     Divider()
@@ -124,6 +155,9 @@ struct PhoneEventSheet: View {
             }
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .sheet(item: $editingNote) { note in
+            MobileNoteEditor(engine: engine, note: note)
         }
         .sheet(isPresented: $inviting) {
             InvitationComposer(engine: engine, boxID: boxId)
@@ -219,7 +253,9 @@ struct PhoneEventSheet: View {
             d.kind = start == end ? "All-day" : "Multi-day"
             d.title = b.title; d.color = b.color
             d.when = fullDate(start.year, start.month, start.day)
-            if start != end { d.when += " – " + fullDate(end.year, end.month, end.day) }
+            if start != end {
+                d.when += " – " + fullDate(end.year, end.month, end.day)
+            }
         } else if let dl = engine.viewDeadlines().first(where: { $0.id == boxId }) {
             d.kind = "Deadline"
             d.title = dl.title; d.color = dl.color
