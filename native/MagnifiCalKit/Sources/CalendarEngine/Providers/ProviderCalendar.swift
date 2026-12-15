@@ -137,7 +137,7 @@ public struct ProviderEventDraft: Identifiable, Sendable {
 enum ProviderFailure: Error, LocalizedError, Equatable {
     case readOnly, meeting, specialEvent, missingVersion, conflict, reconnect, noAccess
     case invalidResponse, incomplete, gone, busy, offline, uncertain, invalidEvent
-    case configuration, keychain, entitlement, cancelled, callback, consent, accountMismatch, unavailable
+    case storage, configuration, keychain, entitlement, cancelled, callback, consent, accountMismatch, unavailable
 
     var errorDescription: String? {
         switch self {
@@ -155,6 +155,7 @@ enum ProviderFailure: Error, LocalizedError, Equatable {
         case .offline: "Couldn’t reach the calendar service. Check your connection and refresh."
         case .uncertain: "The calendar service didn’t confirm your change. Refresh before trying again."
         case .invalidEvent: "Check the event title, start and end."
+        case .storage: "Couldn’t save the display copy. Check available storage and refresh."
         case .configuration: "Enter a public client ID registered for this app."
         case .keychain: "Couldn’t access the device Keychain. Unlock your device and try again."
         case .entitlement: "This build lacks Keychain access. Install a signed build to connect calendar accounts."
