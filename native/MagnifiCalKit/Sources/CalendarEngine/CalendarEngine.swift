@@ -486,6 +486,7 @@ public final class CalendarEngine {
     /// ── Cloud-sync seam (Phase 1) ─────────────────────────────────────────────────
     /// The state the sync layer last saw, for computing per-record deltas at persist.
     var syncedState: PersistedState?
+    var unsent: [String: UploadIntent] = [:]
     /// Fired at the persist choke point with the record ids that changed since the last
     /// persist: (upserted, deleted). Phase 2's cloud layer maps these to CKSyncEngine
     /// pending changes. A change to the lane labels upserts `trackNamesRecordID`.
@@ -600,7 +601,9 @@ public final class CalendarEngine {
     func restoreItemsFromStore() {
         items = CalendarItems()
         createCounter = 0
+        unsent = [:]
         if let s = store.load() {
+            unsent = s.unsent ?? [:]
             items.events = s.events; items.bands = s.bands; items.deadlines = s.deadlines
             items.richById = s.rich ?? [:]
             items.dailyNotes = s.dailyNotes ?? [:]
@@ -679,6 +682,18 @@ public final class CalendarEngine {
             }
         }
         return nil
+    }
+
+    /// A suspension or an incoming batch can land before the delayed disk write.
+    /// Flush committed work without ending an active drag/typing undo group.
+    public func flushPendingEdits() {
+        guard persistWork != nil else { return }
+        persistNow()
+    }
+
+    func cancelPendingPersistence() {
+        persistWork?.cancel()
+        persistWork = nil
     }
 
     func schedulePersist() { // internal: +Extensions files persist too

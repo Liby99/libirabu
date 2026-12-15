@@ -130,7 +130,9 @@ extension CalendarEngine {
                                        0, yearQuarterMaxX(viewport))
                 chrome.yearResync &+= 1 // re-sync the quarter strips to the new offset
             }
-            zoomToYear()
+            // zoomToYear() carries the previously browsed month's offset into this
+            // quarter, which would immediately overwrite today's centered position.
+            tweenZ(to: 0)
             ensureMonthVisible(tm, animated: true) // glide the year scroll so the current month shows
         }
     }

@@ -17,6 +17,7 @@ final class RegistrySync: NSObject, CKSyncEngineDelegate {
     private let container: CKContainer
     private let zoneID = CKRecordZone.ID(zoneName: "Registry", ownerName: CKCurrentUserDefaultName)
     private var syncEngine: CKSyncEngine!
+    private var starting = false
     private var knownRecords: [String: CKRecord] = [:]
     private let stateURL: URL
     private let recordCacheURL: URL
@@ -37,6 +38,9 @@ final class RegistrySync: NSObject, CKSyncEngineDelegate {
     /// Start when signed in. On first run, create the zone + push every local calendar; always fetch so a
     /// fresh device discovers calendars created elsewhere.
     func start() async {
+        guard !starting, syncEngine == nil else { return }
+        starting = true
+        defer { starting = false }
         let status = await (try? container.accountStatus()) ?? .couldNotDetermine
         guard status == .available, let engine else {
             cloudLog.error("RegistrySync NOT starting: account status \(status.rawValue) (1=available)")
@@ -88,7 +92,10 @@ final class RegistrySync: NSObject, CKSyncEngineDelegate {
     }
 
     func syncNow() {
-        guard let syncEngine else { return }
+        guard let syncEngine else {
+            Task { [weak self] in await self?.start() }
+            return
+        }
         Task { [readOnly] in
             do {
                 try await syncEngine.fetchChanges()
@@ -183,7 +190,7 @@ final class RegistrySync: NSObject, CKSyncEngineDelegate {
         deletions: [CKDatabase.RecordZoneChange.Deletion]
     ) {
         var upserts: [CalendarMeta] = []
-        for m in modifications {
+        for m in modifications where m.record.recordID.zoneID == zoneID {
             let r = m.record
             knownRecords[r.recordID.recordName] = r
             guard r.recordType == Self.recordType, let name = r["name"] as? String else { continue }
@@ -193,7 +200,7 @@ final class RegistrySync: NSObject, CKSyncEngineDelegate {
                 order: (r["order"] as? Int) ?? 0
             ))
         }
-        let deletes = deletions.map(\.recordID.recordName)
+        let deletes = deletions.filter { $0.recordID.zoneID == zoneID }.map(\.recordID.recordName)
         for id in deletes {
             knownRecords[id] = nil
         }

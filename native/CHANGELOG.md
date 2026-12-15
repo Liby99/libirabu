@@ -18,6 +18,11 @@ each release.
 
 ## [Unreleased]
 
+### Fixed
+- Pending item edits and deletions survive a restart, a calendar switch or an incoming iCloud update during a save. Undo retains other devices’ changes.
+- Large incoming calendar batches merge by ID in one pass, with duplicate changes applied once.
+- Today’s column stays visible on phone launch even in the middle of a month.
+
 ### Improved
 - The mobile app supports higher refresh rates on ProMotion iPhones and reports its actual version and build in Settings.
 - Phone and iPad benchmark scenes now generate synthetic data locally, keeping private calendar fixtures out of app bundles and making the simulator build reproducible from public source.

@@ -97,6 +97,7 @@ public extension CalendarEngine {
         if persistCurrent {
             persistNow()
         }
+        cancelPendingPersistence()
         calCountCache[registry.activeId] = liveItemCount // menu count for the calendar we're leaving
         stopCloudSync() // detach cloud from the current calendar
 
@@ -188,7 +189,8 @@ public extension CalendarEngine {
         // registry fetch delivers one.
         let virgin = registry.activeId == CalendarRegistry.mainId
             && registry.all.map(\.id) == [CalendarRegistry.mainId]
-            && liveItemCount == 0
+            && liveItemCount == 0 && items.dailyNotes.isEmpty && unsent.isEmpty
+            && items.richById.isEmpty && items.trackNames == CalendarItems().trackNames
         for m in upserts {
             registry.upsertRemote(m)
         }

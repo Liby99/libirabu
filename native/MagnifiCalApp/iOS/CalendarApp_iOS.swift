@@ -144,7 +144,9 @@ struct CalendarPhoneApp: App {
             PhoneCalendarRoot(engine: engine, bench: bench)
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
+            if phase != .active {
+                engine.flushPendingEdits()
+            } else if !CalendarEngine.isDemoMode {
                 engine.syncNow() // fetch-only under cloudReadOnly
                 PhoneSettingsBridge.apply(engine) // consume + publish Settings ▸ MagnifiCal
                 // Census AFTER the foreground fetch has had time to apply — the systematic
