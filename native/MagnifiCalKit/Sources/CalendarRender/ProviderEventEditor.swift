@@ -133,6 +133,13 @@ public struct ProviderEventEditor: View {
             Section {
                 TextField("Title", text: edit.draft.title)
                 TextField("Location", text: edit.draft.location)
+                    .disabled(!value.draft.canEditLocation)
+                if !value.draft.canEditLocation {
+                    Text("Use Outlook to change room details, saved addresses or multiple locations.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             } header: {
                 Text("\(value.provider.title) · \(value.calendar.title)")
             } footer: {

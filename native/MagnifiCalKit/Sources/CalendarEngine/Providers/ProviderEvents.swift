@@ -92,6 +92,12 @@ extension ProviderClient {
                 return
             }
             let event = try occurrence(item, calendar: calendar, sourceID: id)
+            if let old = previous?.events[id], let version = old.version,
+               version == event.version, old.row != event.row {
+                // A delta with unchanged revision but missing or contradictory
+                // display fields must not erase the saved title or location.
+                throw ProviderFailure.incomplete
+            }
             if let oldID = sourceBySlot.removeValue(forKey: event.row.id) {
                 events[oldID] = nil
             }
@@ -119,11 +125,27 @@ extension ProviderClient {
             guard allDay == (end["date"] != nil), allDay != (start["dateTime"] != nil),
                   allDay != (end["dateTime"] != nil) else { throw ProviderFailure.incomplete }
         }
-        let lower = try eventDate(start, allDay: allDay)
-        let upper = try eventDate(end, allDay: allDay)
+        let firstZone = zoneID(item, field: "start")
+        let lastZone = zoneID(item, field: "end")
+        if !google {
+            guard item["isAllDay"] == nil || item["isAllDay"] is Bool else { throw ProviderFailure.incomplete }
+            if allDay, firstZone != lastZone {
+                throw ProviderFailure.incomplete
+            }
+        }
+        let lower = try eventDate(start, allDay: allDay, original: firstZone)
+        let upper = try eventDate(end, allDay: allDay, original: lastZone)
         guard upper > lower || (!allDay && upper == lower) else { throw ProviderFailure.incomplete }
-        let title = item[google ? "summary" : "subject"] as? String ?? ""
-        let location = google ? item["location"] as? String : (item["location"] as? Object)?["displayName"] as? String
+        let name = item[google ? "summary" : "subject"]
+        let place = item["location"]
+        guard name == nil || name is NSNull || name is String,
+              place == nil || place is NSNull || (google ? place is String : place is Object) else {
+            throw ProviderFailure.incomplete
+        }
+        let title = name as? String ?? ""
+        let label = google ? place : (place as? Object)?["displayName"]
+        guard label == nil || label is NSNull || label is String else { throw ProviderFailure.incomplete }
+        let location = label as? String
         let version = item[google ? "etag" : "@odata.etag"] as? String
         let id = try occurrenceID(item, calendarID: calendar.id, sourceID: sourceID)
         let hasGuests = (item["attendees"] != nil && (item["attendees"] as? [Object])?.isEmpty != true) ||
@@ -156,9 +178,36 @@ extension ProviderClient {
             sourceID: sourceID,
             version: version,
             recurring: recurring,
+            canEditLocation: google || hasPlainLocation(item),
             restriction: restriction,
             row: row
         )
+    }
+
+    /// Graph replaces the entire locations collection when the singular location
+    /// is patched. Keep a plain text edit from dropping room or address metadata.
+    private func hasPlainLocation(_ event: Object) -> Bool {
+        let location = event["location"] as? Object ?? [:]
+        let name = location["displayName"] as? String ?? ""
+        func plain(_ item: Object) -> Bool {
+            for (key, value) in item {
+                if value is NSNull || (value as? String)?.isEmpty == true || (value as? Object)?.isEmpty == true {
+                    continue
+                }
+                switch key {
+                case "displayName", "uniqueId": guard value as? String == name else { return false }
+                case "locationType": guard value as? String == "default" else { return false }
+                case "uniqueIdType": guard ["unknown", "private"].contains(value as? String) else { return false }
+                default: return false
+                }
+            }
+            return true
+        }
+        guard plain(location) else { return false }
+        if let locations = event["locations"], !(locations is NSNull) {
+            guard let list = locations as? [Object], list.count <= 1, list.allSatisfy(plain) else { return false }
+        }
+        return true
     }
 
     private func occurrenceID(_ item: Object, calendarID: String, sourceID: String) throws -> String {
@@ -177,29 +226,6 @@ extension ProviderClient {
         return ExternalCalendarSnapshot.opaqueID(calendarID, sourceID)
     }
 
-    private func eventDate(_ object: Object, allDay: Bool) throws -> Date {
-        if allDay, provider == .google, let date = object["date"] as? String {
-            return try ProviderDates.day(date)
-        }
-        guard let string = object["dateTime"] as? String else { throw ProviderFailure.incomplete }
-        if provider == .google {
-            return try ProviderDates.instant(string)
-        }
-        // We request UTC explicitly. Graph's dateTimeTimeZone normally carries
-        // seven fractional digits and its zone in a separate field.
-        let hasOffset = string.hasSuffix("Z") || string.dropFirst(10).contains(where: { $0 == "+" || $0 == "-" })
-        guard allDay || hasOffset || object["timeZone"] as? String == "UTC"
-        else { throw ProviderFailure.invalidResponse }
-        let instant = try ProviderDates.instant(hasOffset ? string : string + "Z")
-        if allDay {
-            // All-day Graph events are civil dates. Do not convert to the device
-            // zone, which would shift a midnight-UTC row into the previous day.
-            guard string.dropFirst(10).hasPrefix("T00:00:00") else { throw ProviderFailure.invalidResponse }
-            return try ProviderDates.day(String(string.prefix(10)))
-        }
-        return instant
-    }
-
     /// Check current rights even for inserts. For mutations also reread the exact
     /// occurrence, then precondition the write on the version shown to the user.
     @discardableResult
@@ -215,9 +241,10 @@ extension ProviderClient {
         let updated = try await self.calendar(request(url(rights)), accountID: calendar.accountID)
         guard updated.id == calendar.id, updated.canEdit else { throw ProviderFailure.readOnly }
         var path = base + ["events"]
+        var current: Object = [:]
         if let original = draft.original {
             path.append(original.sourceID)
-            let current = try await request(url(path))
+            current = try await request(url(path))
             guard current["id"] as? String == original.sourceID,
                   current[google ? "etag" : "@odata.etag"] as? String == version,
                   current["@removed"] == nil, current["status"] as? String != "cancelled",
@@ -229,13 +256,17 @@ extension ProviderClient {
             guard remote.row == original.row, remote.recurring == original.recurring else {
                 throw ProviderFailure.conflict
             }
+            if !deleting, draft.location != (original.row.location ?? ""),
+               !original.canEditLocation || !remote.canEditLocation {
+                throw ProviderFailure.structuredLocation
+            }
         }
         try await authorizeWrite()
         if deleting, let original = draft.original {
             _ = try await request(url(path), method: "DELETE", version: version)
             return ProviderWriteReceipt(sourceID: original.sourceID, version: nil, draft: draft, deleting: true)
         }
-        let body = fields(for: draft)
+        let body = try fields(for: draft, current: current)
         if body.isEmpty, let original = draft.original {
             return ProviderWriteReceipt(sourceID: original.sourceID, version: version, draft: draft, deleting: false)
         }
@@ -259,10 +290,10 @@ extension ProviderClient {
                                     draft: draft, deleting: false)
     }
 
-    private func fields(for draft: ProviderEventDraft) -> Object {
+    private func fields(for draft: ProviderEventDraft, current: Object) throws -> Object {
         let google = provider == .google
         let original = draft.original?.row
-        var fields: Object = [:]
+        var fields = try dateFields(for: draft, current: current)
         if original == nil {
             // Idempotency keys are generated when the draft opens, not per attempt.
             if google {
@@ -279,28 +310,6 @@ extension ProviderClient {
                 fields["location"] = draft.location
             } else {
                 fields["location"] = ["displayName": draft.location]
-            }
-        }
-        if original?.start != draft.start || original?.end != draft.end || original?.allDay != draft.allDay {
-            func timestamp(_ date: Date) -> Object {
-                if google {
-                    var value: Object = draft.allDay ? ["date": ProviderDates.day(date)] :
-                        ["dateTime": date.ISO8601Format(), "timeZone": "UTC"]
-                    // A nested PATCH otherwise retains the incompatible old field.
-                    if let original, original.allDay != draft.allDay {
-                        value[draft.allDay ? "dateTime" : "date"] = NSNull()
-                        if draft.allDay {
-                            value["timeZone"] = NSNull()
-                        }
-                    }
-                    return value
-                }
-                return ["dateTime": String(date.ISO8601Format().dropLast()), "timeZone": "UTC"]
-            }
-            fields["start"] = timestamp(draft.start)
-            fields["end"] = timestamp(draft.end)
-            if !google {
-                fields["isAllDay"] = draft.allDay
             }
         }
         return fields
