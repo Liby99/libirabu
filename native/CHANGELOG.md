@@ -28,6 +28,7 @@ each release.
 - Choose Refresh by year for a connected Google or Outlook calendar to preview and load earlier or later events. Your saved copy stays visible until every page arrives.
 
 ### Fixed
+- The event grid and invitations agree across daylight saving changes. The mobile editor flags local times skipped when clocks move forward.
 - All-day trips and repeating events that cross New Year’s Day stay visible in January. Opening either end shows the full date range and edits the same event.
 - Today, new event dates and the current-time marker follow the calendar’s selected time zone. Zooming in on a narrow week keeps the focus on a visible day.
 - External calendars keep events from separate date ranges even when copies arrive out of order. Calendar accounts shows gaps and the oldest refresh date.
