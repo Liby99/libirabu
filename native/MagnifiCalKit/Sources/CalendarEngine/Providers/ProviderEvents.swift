@@ -28,7 +28,9 @@ extension ProviderClient {
         }
         let writable = google ? ["owner", "writer"].contains(item["accessRole"] as? String ?? "") :
             item["canEdit"] as? Bool == true
-        return ProviderCalendar(accountID: accountID, sourceID: id, title: item["summaryOverride"] as? String ?? title,
+        let name = (item["summaryOverride"] as? String ?? title).trimmingCharacters(in: .whitespacesAndNewlines)
+        let label = name.isEmpty || name.caseInsensitiveCompare(id) == .orderedSame ? provider.title : name
+        return ProviderCalendar(accountID: accountID, sourceID: id, title: label,
                                 canEdit: writable,
                                 isDefault: item[google ? "primary" : "isDefaultCalendar"] as? Bool == true)
     }

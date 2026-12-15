@@ -11,6 +11,12 @@ MGC_PROVIDER_CAPTURE_DIR=/tmp/magnifical-provider-screens \
 
 The suite uses synthetic responses and temporary stores. Provider credentials are never needed. Verify unsigned Mac and iOS builds separately with the project schemes in [the validation guide](validation.md).
 
+## Year coverage
+
+Run `swift test --package-path native/MagnifiCalKit -j 2 --filter ProviderCoverageTests` to exercise both direct providers. The fake account grants calendar reads only. The tests verify the actual request bounds, a move across years with a replacement occurrence ID on page two, an event in an intervening year, changes to the preview, and preservation of the last complete display and cursor after failure. A synthetic incoming display copy during a fetch invalidates that response and its cursor. The normal suite also includes a Mac screenshot fixture for the year picker.
+
+A successful expansion re-reads the entire continuous interval, even after a long jump. The session never infers coverage for an unfetched gap from two non-contiguous results. The display store remains responsible for reconciling incoming copies from other devices. The provider transport rejects malformed pages, repeated continuation links and responses requiring more than 1,000 pages in a single request chain. A failed year expansion can be retried explicitly. Its proposed year is kept in the open sheet and becomes part of future refreshes only when the new display copy is saved.
+
 ## Signed-device acceptance
 
 Use approved disposable accounts with empty test calendars. These checks involve live grants and writes and require explicit permission. Keep production iCloud and personal calendars out of testing.
@@ -23,6 +29,7 @@ Use approved disposable accounts with empty test calendars. These checks involve
 6. Disconnect the network during a paged refresh. The prior complete display remains. Restore connectivity, refresh, relaunch, and verify the Keychain grant and selected calendar survive. Reconnect as a different account and verify replacement is blocked.
 7. Sign out of the provider on Mac. Display copies remain visible on all devices. Explicitly remove the display copy, check the removal propagates and verify that another authorized device does not resurrect it by refreshing. Confirm that deliberate re-selection works after a complete fetch.
 8. Switch MagnifiCal calendars and Apple Accounts while a refresh is active. The old response and grant must stay isolated. Check the signed-out, resolving and wrong-account messages and restore the original account.
+9. While viewing a year outside the initial range, connect each provider and verify that the downloaded events also cover today. Choose **Refresh by year…** on a read-only calendar. Check the full preview, choose a year well before the current coverage, then a year after it. Confirm a known event in the intervening years and verify that an instance moved into the new year appears only once. Repeat offline and interrupt the second page. The previous dates must remain on both devices. Then reconnect and retry the chosen year.
 
 ## Import identifier cost
 

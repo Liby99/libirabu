@@ -25,6 +25,7 @@ each release.
 - On iPhone and iPad, create and edit timed events, all-day spans, deadlines and recurring series. Confirm which occurrences to delete and undo a change from More.
 - Edit dashboard notes, add attachments, search events, jump to dates, switch calendars and check sync status from the mobile toolbar.
 - Invite guests to a saved event with a custom message. Review and export .ics or .eml files, or use your own outgoing mail service for invitations, updates and cancellations.
+- Choose Refresh by year for a connected Google or Outlook calendar to preview and load earlier or later events. Your saved copy stays visible until every page arrives.
 
 ### Fixed
 - Sync status now shows the last successful iCloud fetch for this calendar and account, warns when downloads or uploads fail, and retries pending changes on manual refresh.

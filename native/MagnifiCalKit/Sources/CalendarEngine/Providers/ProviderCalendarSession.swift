@@ -49,7 +49,14 @@ public final class ProviderCalendarSession {
     private let vault: any ProviderVault
     private let transport: any ProviderTransport
     @ObservationIgnored private var tokens: [String: ProviderTokens] = [:]
-    @ObservationIgnored private var windows: [String: ProviderWindow] = [:]
+    /// A cursor only describes the exact published copy. A different device may
+    /// update that copy while the same session is running, even for the same dates.
+    private struct Published {
+        let window: ProviderWindow
+        let snapshot: ExternalCalendarSnapshot
+    }
+
+    @ObservationIgnored private var windows: [String: Published] = [:]
     @ObservationIgnored private var loaded = false
     @ObservationIgnored private var pendingRefresh = false
     @ObservationIgnored private var lastSource: (id: String, provider: CalendarProvider)?
@@ -310,29 +317,66 @@ public final class ProviderCalendarSession {
         }
     }
 
+    /// Preview the actual continuous range, including dates between the requested
+    /// year and the existing display copy. Only selected, connected calendars can pull.
+    public func planRefresh(_ source: ProviderCalendar, around year: Int) -> ProviderYearRefresh? {
+        guard let engine, let contextID,
+              let account = accounts.first(where: { $0.id == source.accountID }),
+              account.selected[source.id] != nil, account.calendars.contains(source),
+              let years = try? ProviderYearRefresh.years(today: engine.systemYear, displayed: engine.year,
+                                                         selected: year, previous: engine.externalSnapshots.first {
+                                                             $0.id == source.id
+                                                         }) else { return nil }
+        return ProviderYearRefresh(years: years, selectedYear: year, source: source, context: contextID)
+    }
+
+    /// Read every page again, including already covered years. This explicit action
+    /// can repair a missed change even when the provider's cursor remains valid.
+    @discardableResult
+    public func refresh(_ plan: ProviderYearRefresh) async -> Bool {
+        do {
+            try await perform { target in
+                let source = plan.source
+                guard target.generation == plan.context,
+                      planRefresh(source, around: plan.selectedYear) == plan else {
+                    throw ProviderFailure.coverageChanged
+                }
+                do {
+                    let client = try await client(source.accountID, for: target)
+                    try await pull(source, using: client, for: target, plan: plan)
+                } catch {
+                    try check(target)
+                    diagnose(error, accountID: source.accountID, calendarID: source.id)
+                    throw error
+                }
+            }
+            return true
+        } catch { return false }
+    }
+
     private func pull(_ source: ProviderCalendar, using client: ProviderClient, for target: Session,
-                      explicit: Bool = false, include: Range<Date>? = nil) async throws {
+                      explicit: Bool = false, include: Range<Date>? = nil,
+                      plan: ProviderYearRefresh? = nil) async throws {
         try check(target)
         guard let engine, let accept = engine.onExternalCalendarSnapshot else { throw ProviderFailure.unavailable }
         let removed = engine.externalCalendarRemoved(at: source.id)
+        if let plan, planRefresh(source, around: plan.selectedYear) != plan {
+            throw ProviderFailure.coverageChanged
+        }
         guard explicit || removed == nil else { return }
-        let year = engine.year
-        var from = ProviderDates.utc.date(from: DateComponents(year: year - 1, month: 1, day: 1))!
-        var to = ProviderDates.utc.date(from: DateComponents(year: year + 2, month: 1, day: 1))!
-        // Never shorten a successful display window when switching devices or years.
-        if let known = engine.externalSnapshots.first(where: { $0.id == source.id }) {
-            from = min(from, known.from)
-            to = max(to, known.to)
-        }
-        if let include {
-            from = min(from, include.lowerBound)
-            to = max(to, include.upperBound)
-        }
-        let previous = removed == nil ? windows[source.id] : nil
-        let window = try await client.fetch(source, in: from ..< to, previous: previous)
+        let known = engine.externalSnapshots.first { $0.id == source.id }
+        let years = try ProviderYearRefresh.years(today: engine.systemYear, displayed: engine.year,
+                                                  selected: plan?.selectedYear, previous: known, include: include)
+        let range = try ProviderYearRefresh.dates(years)
+        let cached = windows[source.id]
+        let previous = plan == nil && removed == nil && cached?.snapshot == known ? cached?.window : nil
+        let window = try await client.fetch(source, in: range, previous: previous)
         let snapshot = await window.projection(provider: client.provider)
         try check(target)
-        guard engine.externalCalendarRemoved(at: source.id) == removed else { return }
+        guard engine.externalCalendarRemoved(at: source.id) == removed,
+              engine.externalSnapshots.first(where: { $0.id == source.id }) == known else {
+            throw ProviderFailure.coverageChanged
+        }
         if explicit {
             engine.resumeExternalCalendar(source.id)
         }
@@ -342,9 +386,9 @@ public final class ProviderCalendarSession {
         guard engine.externalSnapshots.contains(where: {
             $0.id == source.id && $0.receivedAt == snapshot.receivedAt
         }) else {
-            throw engine.syncMonitor.externalStoreError ? ProviderFailure.storage : ProviderFailure.conflict
+            throw engine.syncMonitor.externalStoreError ? ProviderFailure.storage : ProviderFailure.coverageChanged
         }
-        windows[source.id] = window
+        windows[source.id] = Published(window: window, snapshot: snapshot)
         problems[source.id] = nil
     }
 
@@ -429,7 +473,8 @@ public final class ProviderCalendarSession {
 
     public func editEvent(boxID: String) throws -> ProviderEventEdit {
         guard let id = occurrenceID(boxID) else { throw ProviderFailure.unavailable }
-        for window in windows.values {
+        for published in windows.values {
+            let window = published.window
             if let event = window.events.values.first(where: { $0.row.id == id }) {
                 _ = try event.requireMutable(in: window.calendar)
                 guard let current = engine?.externalSnapshots.first(where: { $0.id == window.calendar.id }),

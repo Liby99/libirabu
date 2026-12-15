@@ -87,6 +87,7 @@
             XCTAssertTrue(calendar.canEdit)
             XCTAssertEqual(try session.editEvent(boxID: event.boxID).draft.title, "Design review")
             try await capture("accounts", ProviderCalendarsView(engine: engine))
+            try await capture("years", ProviderYearRefreshView(engine: engine, calendar: calendar))
             try await capture("editor", ProviderEventEditor(engine: engine, boxID: event.boxID))
             try await capture(
                 "creation",
@@ -107,7 +108,7 @@
                 .allowsHitTesting(false))
             let size = host.fittingSize
             XCTAssertGreaterThan(size.width, 400)
-            XCTAssertGreaterThan(size.height, 400)
+            XCTAssertGreaterThan(size.height, name == "years" ? 320 : 400)
             let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: .borderless,
                                   backing: .buffered, defer: true)
             window.contentView = host

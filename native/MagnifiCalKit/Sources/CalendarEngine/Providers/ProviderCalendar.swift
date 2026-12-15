@@ -139,6 +139,7 @@ public struct ProviderEventDraft: Identifiable, Sendable {
 
 enum ProviderFailure: Error, LocalizedError, Equatable {
     case readOnly, meeting, specialEvent, missingVersion, conflict, reconnect, noAccess
+    case invalidYear, coverageChanged
     case invalidResponse, incomplete, gone, busy, offline, uncertain, invalidEvent
     case storage, configuration, keychain, entitlement, cancelled, callback, consent, accountMismatch, unavailable
 
@@ -148,6 +149,8 @@ enum ProviderFailure: Error, LocalizedError, Equatable {
         case .meeting: "Open this meeting in the provider’s calendar to manage guests or send updates."
         case .specialEvent: "Open this type of event in the provider’s calendar to make changes."
         case .missingVersion: "This event has no version to check. Refresh before editing."
+        case .invalidYear: "Choose a calendar year between 2 and 9997."
+        case .coverageChanged: "This calendar changed during the refresh. Check the dates and refresh again."
         case .conflict: "This event has changed. Refresh and reopen it before making your changes."
         case .reconnect: "Sign in again to refresh or change events on this device."
         case .noAccess: "The provider denied access. Check calendar permissions and reconnect."
