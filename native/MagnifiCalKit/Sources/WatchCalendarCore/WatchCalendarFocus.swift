@@ -50,9 +50,11 @@ public struct WatchCalendarFocus: Equatable, Sendable {
         WatchCalendarScale(rawValue: Int(bounded(zoom).rounded())) ?? .day
     }
 
-    public static func visibleHours(on day: DateInterval, focus: Date, count: Double) -> DateInterval {
+    public static func visibleHours(on day: DateInterval, focus: Date, count: Double,
+                                    elapsedFraction: Double = 0.3) -> DateInterval {
         let length = min(day.duration, max(1, count * 3600))
-        let start = min(day.end.addingTimeInterval(-length), max(day.start, focus.addingTimeInterval(-length * 0.3)))
+        let earlier = length * min(1, max(0, elapsedFraction))
+        let start = min(day.end.addingTimeInterval(-length), max(day.start, focus.addingTimeInterval(-earlier)))
         return DateInterval(start: start, duration: length)
     }
 }

@@ -164,4 +164,17 @@ final class WatchCalendarCoreTests: XCTestCase {
         XCTAssertEqual(WatchCalendarFocus.scale(at: 8), .day)
         XCTAssertEqual(WatchCalendarFocus.scale(at: .nan), .day)
     }
+
+    func testCompactTimelineFavorsUpcomingEventsAndPansContinuously() {
+        let day = DateInterval(start: now, duration: 86400)
+        let at = now.addingTimeInterval(10 * 3600 + 18 * 60)
+        func range(_ date: Date) -> DateInterval {
+            WatchCalendarFocus.visibleHours(on: day, focus: date, count: 4, elapsedFraction: 0.075)
+        }
+        XCTAssertEqual(range(at).start, now.addingTimeInterval(10 * 3600))
+        XCTAssertEqual(range(at).end, now.addingTimeInterval(14 * 3600))
+        XCTAssertEqual(range(at.addingTimeInterval(34)).start.timeIntervalSince(range(at).start), 34)
+        XCTAssertEqual(range(day.start).start, day.start)
+        XCTAssertEqual(range(day.end).end, day.end)
+    }
 }

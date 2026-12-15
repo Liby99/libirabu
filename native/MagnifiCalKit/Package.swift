@@ -39,7 +39,7 @@ let package = Package(
         .target(name: "WatchCalendarCore"),
         .testTarget(name: "WatchCalendarCoreTests", dependencies: ["WatchCalendarCore"]),
         .target(name: "CalendarGeometry"),
-        .target(name: "CalendarEngine", dependencies: ["CalendarGeometry"]),
+        .target(name: "CalendarEngine", dependencies: ["CalendarGeometry", "WatchCalendarCore"]),
         .target(name: "CalendarRender", dependencies: ["CalendarGeometry", "CalendarEngine"]),
         .target(name: "CalendarUI", dependencies: ["CalendarGeometry", "CalendarEngine", "CalendarRender"],
                 resources: [.copy("Resources/tutorial")]), // onboarding carousel GIFs (see TutorialView)
@@ -52,7 +52,7 @@ let package = Package(
             name: "CalendarRenderTests",
             dependencies: ["CalendarRender", "CalendarEngine", "CalendarGeometry"]
         ),
-        .testTarget(name: "CalendarEngineTests", dependencies: ["CalendarEngine", "CalendarGeometry"],
+        .testTarget(name: "CalendarEngineTests", dependencies: ["CalendarEngine", "CalendarGeometry", "WatchCalendarCore"],
                     resources: [.copy("Fixtures")]),
     ],
     swiftLanguageModes: [.v5]

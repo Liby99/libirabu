@@ -96,7 +96,8 @@ struct WatchCalendarCanvas: View, Animatable {
             let level = WatchCalendarFocus.scale(at: zoom).rawValue
             let z = CGFloat(WatchCalendarFocus.bounded(zoom))
             // Reserve the top right for the system clock on every watch.
-            let header = CGRect(x: frame.edge + 7, y: 4, width: size.width * 0.55, height: frame.top - 4)
+            let header = CGRect(x: frame.edge + 7, y: frame.compact ? 1 : 4,
+                                width: size.width * 0.55, height: frame.top - 4)
             let longDate = scene.headers[level].count > 11
             let titleSize: CGFloat = frame.compact ? (longDate ? 12 : 14) : (longDate ? 15 : 17)
             label(&context, scene.headers[level], in: header, size: min(frame.font, titleSize),
@@ -189,9 +190,12 @@ struct WatchCalendarCanvas: View, Animatable {
         c.opacity = min(1, Double(zoom - 1))
         let top = frame.timelineTop(p), height = frame.bottom - top
         let offset = frame.offset(for: drag, zoom: Double(zoom))
+        // On the smallest Day surface, favor the next appointments. Vary
+        // continuously during zoom so a touch pan never snaps the hour back.
+        let past = frame.compact ? 0.3 - 0.225 * Double(p) : 0.3
         func window(_ lane: WatchCalendarScene.Lane) -> DateInterval {
             WatchCalendarFocus.visibleHours(on: lane.interval, focus: lane.focus.addingTimeInterval(offset),
-                                            count: frame.duration(p))
+                                            count: frame.duration(p), elapsedFraction: past)
         }
         func position(_ date: Date, in interval: DateInterval) -> CGFloat {
             top + height * CGFloat(date.timeIntervalSince(interval.start) / max(1, interval.duration))
@@ -250,8 +254,9 @@ struct WatchCalendarCanvas: View, Animatable {
                     let strip = CGRect(x: box.minX + 3, y: box.minY + 3, width: 2.5, height: box.height - 6)
                     if strip.height > 0 { rounded(&content, strip, color, radius: 1.25) }
                     let font = frame.compact && !frame.largeText ? min(frame.font, 14) : frame.font
-                    if box.width > 44 && box.height >= font + 1 {
-                        let textBox = box.insetBy(dx: 9, dy: 0)
+                    let visible = box.intersection(grid)
+                    if visible.width > 44 && visible.height >= font + 1 {
+                        let textBox = visible.insetBy(dx: 9, dy: 0)
                         label(&content, slice.event.title, in: textBox, size: font, color: color,
                               weight: .semibold, leading: true)
                     }
