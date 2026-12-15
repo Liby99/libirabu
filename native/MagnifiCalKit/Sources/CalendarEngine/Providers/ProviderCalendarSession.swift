@@ -243,7 +243,8 @@ public final class ProviderCalendarSession {
                 let attempt = try ProviderSignIn(.init(provider: provider, clientID: id))
                 let callback: URL
                 do { callback = try await browser(attempt.authorizationURL, attempt.redirect.scheme!) }
-                catch { throw ProviderFailure.cancelled }
+                catch is CancellationError { throw ProviderFailure.cancelled }
+                catch { throw ProviderFailure.callback }
                 try check(target)
                 let oauth = ProviderOAuth(transport: transport)
                 var (account, newTokens) = try await oauth.exchange(attempt, callback: callback)
@@ -254,7 +255,13 @@ public final class ProviderCalendarSession {
                 account.selected = connections.first(where: { $0.id == account.id })?.selected ?? [:]
                 try await put(account, for: target)
                 tokens[account.id] = newTokens
-                try await reload(account, for: target)
+                // Sign-in succeeded even if connectivity drops on the first list
+                // request. Return to the picker so Refresh can use the saved grant.
+                do { try await reload(account, for: target) }
+                catch {
+                    try check(target)
+                    diagnose(error, accountID: account.id)
+                }
             }
             return true
         } catch { return false }
