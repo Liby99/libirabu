@@ -115,7 +115,7 @@ shares one set for native precedence and provider deduplication, and skips hashi
 local IDs when the final external source disappears. The second (`5313932`) reuses
 the calendar date for each local day. It looks up the zone offset independently
 at each whole-second endpoint and preserves the original floating-point order.
-Foundation still supplies actual day boundaries and fractional-second readings.
+At this checkpoint Foundation supplied day boundaries and fractional-second readings.
 Only floating all-day dates use fixed 24-hour days for exact spans. Neither change
 introduces a background queue or a cache that survives a refresh.
 
@@ -139,7 +139,7 @@ revision in the CSV has one capture. Other development tasks were running.
 | Native only | 0 | 10,000 | 6.364 | 0.180 | 0.211 |
 
 Projection alone took 23.143 of the initial 25.856 ms for the densest timed case.
-It fell to 3.559 ms. The largest mixed refresh still exceeds the 8.33 ms interval
+It fell to 3.559 ms. At this checkpoint the largest mixed refresh exceeded the 8.33 ms interval
 at 120 Hz before rendering begins. Profile this case during a live pinch on a
 physical device, including any subsequent layout and SwiftUI invalidation.
 These CPU timings cannot establish delivered frame rates.
@@ -168,4 +168,70 @@ timings. Use Bash or Zsh for the process substitution.
 RUNS=11 ./scripts/bench-external-display.sh > /tmp/display-after.csv
 diff -u <(cut -d, -f1-6,11 /tmp/display-before.csv) <(cut -d, -f1-6,11 /tmp/display-after.csv)
 swift test -j 2 --filter 'ExternalDisplayTests|ExternalMirrorTests|ClockTransitionTests|YearBoundaryTests|ICSTimezoneTests|TimezoneTests|AnchorTZTests|ProviderCoverageTests|SearchCoverageTests'
+```
+
+## Five-year refresh and midnight reversals
+
+The [component probes](external-display-components.csv) at `9d6d83d` identified
+day-boundary queries as a cost that grows with the number of distinct dates.
+For 10,000 mixed events, looking up 1,826 day intervals took 2.416 ms. Generating
+2,000 native keys took 1.016 ms, deduplication took 1.039 ms and replacing 9,611
+projected rows took 0.339 ms. These are independent operations measured over
+21 warm calls. Their timings overlap and should not be added.
+
+An initial experiment deferred interval queries until a meeting appeared to cross
+midnight. That lowered the mixed median to 6.261 ms but increased the overnight
+median to 7.238 ms. We dropped that variant. Instead, `a248c96` checks the local
+offset on both sides of a proposed day, verifies that the instant lies within
+the day and checks for a transition. Only stable days use the calculated
+midnights. Calendar resolves exceptions. The cache still lives for one refresh.
+
+### Repeated Release captures
+
+The [complete results](external-display-runs.csv) use the same host, fixture and
+11 warm calls per capture as above. These are median full refresh times in ms
+over three captures per revision. `5313932` is the display code in `d2ff289`.
+A separate single control at `9d6d83d` verifies the benchmark refactor. All 19
+ordered row digests matched the original across all 14 captures.
+
+| External events | Native | Before `5313932` | Stable days `a248c96` | Final `49353a5` | Worst final |
+|---|---:|---:|---:|---:|---:|
+| 1,000 mixed | 200 | 1.837 | 1.009 | 0.973 | 1.090 |
+| 5,000 mixed | 1,000 | 5.962 | 3.841 | 3.913 | 4.163 |
+| 10,000 mixed | 2,000 | 8.737 | 6.745 | 6.616 | 7.485 |
+| 10,000 dense | 0 | 4.804 | 4.234 | 4.290 | 4.810 |
+| 10,000 overnight | 0 | 6.456 | 6.253 | 6.123 | 6.378 |
+| 10,000 repeated hour | 0 | 3.797 | 3.767 | 3.709 | 4.933 |
+| 10,000 all day | 0 | 4.625 | 4.725 | 4.610 | 5.246 |
+
+At 120 Hz the final five-year median leaves about 1.72 ms for the rest of the frame.
+One intermediate call took 8.934 ms. This remains substantial synchronous work.
+Profile the complete app during a large live update and pinch on hardware before
+drawing conclusions about presentation. The checks here exclude the cost of
+acquiring snapshots and rendering the new content.
+
+### Missing meetings after a rollback
+
+At 00:01 on November 7, 2010, Newfoundland returned to 23:01 on November 6.
+For meetings in the repeated 59 minutes, Calendar could report an interval
+ending at the first midnight, already in the past. Before `49353a5` the regression
+fixture produced three of seven expected rows in each input order. When this
+specific non-advancing interval occurs, the new path checks the civil dates on
+both sides of the second midnight and uses it only for the repeated stretch.
+All seven rows now appear in both orders. A missing interval or a boundary that
+cannot be verified still stops segmentation. The change concerns projection
+of event starts and leaves provider access and storage unchanged.
+
+The focused Swift suite passed 52 tests, including 792 comparisons with Foundation.
+The optional Release sweep exercises seven synthetic spans around each clock
+transition reported by the system from 1970 through 2039. It uses the original
+Foundation calculation and, for an invalid boundary, checks successive seconds
+until the date changes. On this Mac the sweep covered 443 zones, 22,848 changes
+and 159,936 spans. The original `9a5adf5` engine disagreed on 126 spans. The
+corrected engine matched all of them. Counts depend on the host time-zone data.
+The sweep samples transitions and does not exhaust every possible interval.
+
+```sh
+BENCH_COMPONENTS=1 RUNS=21 ./scripts/bench-external-display.sh
+BENCH_ZONES=1 ./scripts/bench-external-display.sh
 ```
