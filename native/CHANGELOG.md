@@ -27,6 +27,7 @@ each release.
 - Invite guests to a saved event with a custom message. Review and export .ics or .eml files, or use your own outgoing mail service for invitations, updates and cancellations.
 
 ### Fixed
+- External calendars keep events from separate date ranges even when copies arrive out of order. Calendar accounts shows gaps and the oldest refresh date.
 - Sync status now shows the last successful iCloud fetch for this calendar and account, warns when downloads or uploads fail, and retries pending changes on manual refresh.
 - An overnight event of up to 24 hours stays on the hourly timeline when imported from an .ics file, even when it crosses New Year’s Eve.
 - Apple Calendar imports now include all-day events. Invalid or truncated iCalendar feed responses leave the last good calendar visible.
