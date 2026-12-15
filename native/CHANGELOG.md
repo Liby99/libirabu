@@ -33,8 +33,10 @@ each release.
 - MagnifiCal on Apple Watch opens on a dark daily timeline. Turn the Digital Crown to zoom between year, month, week and day, and swipe to move through the calendar received from your iPhone.
 - If a calendar is removed elsewhere while this device has pending edits, find its saved copy in Account on Mac or Calendars and sync on mobile. Restore under a new name or discard the local copy.
 - On iPhone Duo, open an event beside the calendar in book mode or below it in tabletop mode. The date, selection and unfinished edits follow you between displays.
+- On Mac, iPhone and iPad, choose Invite guests → Compose to open an editable Apple Mail draft with a calendar file attached. Add names for a greeting and an organizer address for RSVPs.
 
 ### Fixed
+- A Mac invitation for a repeating event now uses the date you opened, even when it is later in the series.
 - A tap on a dashboard task can be undone. If a synced edit moves a different task into its place, the dashboard refreshes without checking the wrong line.
 - Opening a repeating event from the continuation of a calendar bar uses the same occurrence note on both sides of the month boundary.
 - Google and Outlook refreshes handle moved or cancelled recurring events and recover from expired sync tokens. An event that changed while you were editing is protected from stale updates.

@@ -75,7 +75,8 @@ final class CalendarInvitationTests: XCTestCase {
         XCTAssertEqual(draft.subject, "Meet me there")
         XCTAssertTrue(draft.body.hasPrefix("Hi Alex Chen,\n\n"))
         XCTAssertTrue(draft.body.contains(occurrence.when))
-        XCTAssertTrue(draft.body.hasSuffix("Pier 1\n\nBring a map.\nSee you there.\n"))
+        XCTAssertTrue(draft.body.contains("\n\nBring a map.\nSee you there.\n\nInvitation · "))
+        XCTAssertTrue(draft.body.hasSuffix("\nPier 1\n"))
         let ics = try XCTUnwrap(String(data: draft.attachment, encoding: .utf8))
         for privateString in ["ATTENDEE", "ORGANIZER", "METHOD:", "example.invalid", "Private medical", "RRULE"] {
             XCTAssertFalse(ics.contains(privateString))

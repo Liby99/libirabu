@@ -29,7 +29,14 @@ public struct InvitationOccurrence: Equatable, Sendable {
         if let end {
             let through = allDay ? end.addingTimeInterval(-86400) : end
             if through > start {
-                text += " – " + label(through)
+                var calendar = style.calendar
+                calendar.timeZone = timeZone
+                if !allDay, !offsetChanges, calendar.isDate(start, inSameDayAs: through) {
+                    let endTime = Date.FormatStyle(date: .omitted, time: .shortened, timeZone: timeZone)
+                    text += " – " + through.formatted(endTime)
+                } else {
+                    text += " – " + label(through)
+                }
             }
         }
         return text + (allDay ? " · All day" : " · " + timeZone.identifier)
@@ -225,7 +232,9 @@ enum InvitationFormat {
                         guests: [Guest]) -> String {
         let names = guests.compactMap(\.name)
         let greeting = names.count == guests.count ? "Hi " + names.formatted(.list(type: .and)) + "," : ""
-        let parts = [greeting, prefix + " · " + occurrence.title, occurrence.when, location, body]
+        let details = [prefix + " · " + occurrence.title, occurrence.when, location]
+            .filter { !$0.isEmpty }.joined(separator: "\n")
+        let parts = [greeting, body, details]
         return normalized(parts.filter { !$0.isEmpty }.joined(separator: "\n\n") + "\n")
     }
 
