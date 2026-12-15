@@ -317,3 +317,36 @@ done
 diff -u <(cut -d, -f1-6,10 "$results/746de5d/1.csv") <(cut -d, -f1-6,10 "$results/2a264f0/1.csv")
 swift test --package-path native/MagnifiCalKit -j 2 --filter 'TodoFeedCacheTests|TodoFeedTests|TodoIndexTests|ProjIndexTests|DailyNoteSyncTests|MultiCalendarTests|ClockTransitionTests|CalendarAdoptionTests|SyncContinuityTests|YearBoundaryTests|Dashboard|UndoTests|TaskTests|EntityIndex'
 ```
+
+## One-note refresh on Xcode 27.3
+
+The benchmark linker in `cc7fcd7` handles the single object per module emitted by Swift Build, the older SwiftPM layout and the Watch dependency. Both the external calendar and checkbox probes built and ran on this Mac.
+
+The control for this run is `6c12825`. The change in `5b75804` lets a checkbox refresh reuse the unchanged parts of the task feed when the engine knows the exact note that changed. It only takes that route if the calendar, date, time zone and edit generation still match, and exactly one note write and one underlying data mutation have occurred since the previous snapshot. The engine keeps the prior immutable snapshot available to any older background work. Other edits take the complete comparison path.
+
+The initial version checked the note generation alone. A test that reordered events during a note change caught stale tasks. Counting the underlying mutations fixed it. The tests also cover a same-size edit to another source, old snapshot integrity, changes to the number of lines, weekly and monthly notes, and order across ties.
+
+### Release results
+
+Each value is the median of three warm medians in ms from nine iterations per run. The last column is the slowest of the 27 warm calls after the change, including the write. The first pair measures only synchronous feed refresh. The second includes the checkbox rewrite and note setter. The fixture contains 2,500 items, 1,471 scope notes, 8,721 tasks and 18 projects. Neither measurement includes asynchronous persistence, layout, rendering or display presentation.
+
+| Note | Refresh before | Refresh after | With edit before | With edit after | Worst with edit |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Event | 7.048 | 3.834 | 7.387 | 4.211 | 5.341 |
+| Occurrence | 7.120 | 3.773 | 7.357 | 4.013 | 5.124 |
+| Daily | 6.882 | 3.197 | 7.225 | 3.876 | 4.949 |
+
+The SHA-256 signatures covering ordered tasks and project rows matched for all nine task counts and edit combinations in both sets. See [refresh only](todo-note-update-runs.csv) and [with the edit](todo-edit-runs.csv). The latter also measures 100 successive writes to the first event within one transaction. The median for the full batch rose from 0.089 to 0.105 ms in the largest fixture. This checks for accidental copies of the event array and does not measure a drag animation. For both comparisons the benchmark driver is from `5b75804`. Run the two commands below in `native/MagnifiCalKit` in each checkout, three times each with an isolated scratch directory per revision.
+
+```sh
+RUNS=9 ./scripts/bench-todo-feed.sh
+MEASURE_EDITS=1 RUNS=9 ./scripts/bench-todo-feed.sh
+```
+
+These are CPU measurements on the development Mac. Use the physical device matrix for actual frame delivery and touch latency.
+
+### Offscreen comparison
+
+The two versions rendered identical dense, display and bands overlays at the three fixed sizes, including both appearances. All 108 PNGs matched byte for byte. In the dense adaptive set, the first control vs. optimized comparison had 124 exact matches, 10 within the existing rounding limit and 10 failures. All differences were in the 402 pt profile. The largest channel difference was two values out of 255.
+
+Running the control twice gave exactly the same difference report as that initial comparison. A second control render matched both independent optimized captures byte for byte across all 144 frames. No tolerance was changed. This establishes that the original program can produce those small differences on its own. These screenshots exercise calendar drawing and do not include the dashboard itself. The ordered task and project data checks above cover the changed logic.
