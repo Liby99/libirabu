@@ -354,16 +354,22 @@ public final class ProviderCalendarSession {
         } catch { return false }
     }
 
+    @discardableResult
     private func pull(_ source: ProviderCalendar, using client: ProviderClient, for target: Session,
-                      explicit: Bool = false, include: Range<Date>? = nil,
-                      plan: ProviderYearRefresh? = nil) async throws {
+                      explicit: Bool = false, include: Range<Date>? = nil, plan: ProviderYearRefresh? = nil,
+                      receipt: ProviderWriteReceipt? = nil) async throws -> String? {
         try check(target)
         guard let engine, let accept = engine.onExternalCalendarSnapshot else { throw ProviderFailure.unavailable }
         let removed = engine.externalCalendarRemoved(at: source.id)
         if let plan, planRefresh(source, around: plan.selectedYear) != plan {
             throw ProviderFailure.coverageChanged
         }
-        guard explicit || removed == nil else { return }
+        guard explicit || removed == nil else {
+            if receipt != nil {
+                throw ProviderFailure.coverageChanged
+            }
+            return nil
+        }
         let known = engine.externalSnapshots.first { $0.id == source.id }
         let years = try ProviderYearRefresh.years(today: engine.systemYear, displayed: engine.year,
                                                   selected: plan?.selectedYear, previous: known, include: include)
@@ -372,6 +378,7 @@ public final class ProviderCalendarSession {
         let previous = plan == nil && removed == nil && cached?.snapshot == known ? cached?.window : nil
         let window = try await client.fetch(source, in: range, previous: previous)
         try check(target)
+        let confirmedID = try receipt?.confirmedID(in: window)
         let snapshot = await window.projection(provider: client.provider)
         try check(target)
         guard engine.externalCalendarRemoved(at: source.id) == removed,
@@ -391,6 +398,7 @@ public final class ProviderCalendarSession {
         }
         windows[source.id] = Published(window: window, snapshot: snapshot)
         problems[source.id] = nil
+        return confirmedID
     }
 
     public func select(_ source: ProviderCalendar, context: UUID? = nil) async {
@@ -504,14 +512,17 @@ public final class ProviderCalendarSession {
 
     /// Never retry an unconfirmed mutation automatically. If a confirmed save is
     /// followed by a failed pull, report that separately to prevent a duplicate POST.
-    public func commit(_ edit: ProviderEventEdit, deleting: Bool = false) async throws {
+    @discardableResult
+    public func commit(_ edit: ProviderEventEdit, deleting: Bool = false) async throws -> String? {
+        var savedID: String?
         try await perform { target in
             let source = edit.calendar
             guard edit.generation == target.generation else { throw ProviderFailure.unavailable }
             _ = try self.edit(edit.draft, in: source)
             let client = try await client(source.accountID, for: target)
+            let receipt: ProviderWriteReceipt
             do {
-                try await client.save(edit.draft, in: source, deleting: deleting) { [weak self] in
+                receipt = try await client.save(edit.draft, in: source, deleting: deleting) { [weak self] in
                     guard let self else { throw CancellationError() }
                     try await self.authorizeWrite(source, for: target)
                 }
@@ -523,12 +534,16 @@ public final class ProviderCalendarSession {
             try check(target)
             do {
                 let range = deleting ? nil : edit.draft.start ..< edit.draft.end
-                try await pull(source, using: client, for: target, include: range)
+                savedID = try await pull(source, using: client, for: target, include: range, receipt: receipt)
             } catch {
                 try check(target)
+                // The write was accepted. A stale delta must neither replace the
+                // prior copy nor grant editing against an out-of-date revision.
+                windows[source.id] = nil
                 diagnose(error, accountID: source.accountID, calendarID: source.id)
                 message = "Your change was saved. Refresh to update the displayed calendar."
             }
         }
+        return savedID
     }
 }

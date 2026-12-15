@@ -9,6 +9,7 @@ struct PhoneEventSheet: View {
     let engine: CalendarEngine
     let boxId: String
     let theme: Theme
+    let onSaved: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var editing: CalendarEntryDraft?
     @State private var removing: CalendarEntryDraft?
@@ -127,19 +128,18 @@ struct PhoneEventSheet: View {
             InvitationComposer(engine: engine, boxID: boxId)
         }
         .sheet(isPresented: $providerEditor, onDismiss: {
-            if !engine.itemExists(sourceId(of: boxId)) { dismiss() }
+            if hasSaved || !engine.itemExists(sourceId(of: boxId)) {
+                dismiss()
+            }
         }) {
-            ProviderEventEditor(engine: engine, boxID: sourceId(of: boxId))
+            ProviderEventEditor(engine: engine, boxID: sourceId(of: boxId), onSaved: saved)
         }
         .sheet(item: $editing, onDismiss: {
             if hasSaved {
                 dismiss()
             }
         }) { original in
-            MobileEntryEditor(engine: engine, entry: original) { id in
-                hasSaved = true
-                engine.revealAndSelect(id: id)
-            }
+            MobileEntryEditor(engine: engine, entry: original, onSave: saved)
         }
         .alert("Couldn’t delete", isPresented: .init(get: { problem != nil }, set: {
             if !$0 {
@@ -153,6 +153,11 @@ struct PhoneEventSheet: View {
         // Keep the (lifted) calendar behind the medium sheet live — the selected event stays
         // visible and highlighted up top, and taps there still work.
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+    }
+
+    private func saved(_ id: String) {
+        hasSaved = true
+        onSaved(id)
     }
 
     private func remove(_ entry: CalendarEntryDraft, action: () -> Void) {

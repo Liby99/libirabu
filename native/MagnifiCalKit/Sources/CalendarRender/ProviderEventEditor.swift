@@ -1,4 +1,5 @@
 import CalendarEngine
+import CalendarGeometry
 import SwiftUI
 
 /// The native provider editor works with a detached draft and commits only on
@@ -6,6 +7,7 @@ import SwiftUI
 public struct ProviderEventEditor: View {
     private let engine: CalendarEngine
     private let boxID: String?
+    private let onSaved: ((String) -> Void)?
     private var session: ProviderCalendarSession {
         engine.providerCalendars
     }
@@ -18,14 +20,16 @@ public struct ProviderEventEditor: View {
     @State private var saving = false
     @State private var savedWarning: String?
 
-    public init(engine: CalendarEngine, boxID: String) {
+    public init(engine: CalendarEngine, boxID: String, onSaved: ((String) -> Void)? = nil) {
         self.engine = engine
         self.boxID = boxID
+        self.onSaved = onSaved
     }
 
     init(engine: CalendarEngine, edit: ProviderEventEdit) {
         self.engine = engine
         boxID = nil
+        onSaved = nil
         _edit = State(initialValue: edit)
     }
 
@@ -124,7 +128,7 @@ public struct ProviderEventEditor: View {
 
     private func form(_ edit: Binding<ProviderEventEdit>) -> some View {
         let value = edit.wrappedValue
-        let zone = TimeZone(identifier: engine.mainTz) ?? .autoupdatingCurrent
+        let zone = DeadlineTZ.calendar(engine.mainTz).timeZone
         return Form {
             Section {
                 TextField("Title", text: edit.draft.title)
@@ -174,10 +178,13 @@ public struct ProviderEventEditor: View {
         Task {
             defer { saving = false }
             do {
-                try await session.commit(edit, deleting: deleting)
+                let savedID = try await session.commit(edit, deleting: deleting)
                 if let warning = session.message {
                     savedWarning = warning
                 } else {
+                    if let savedID {
+                        onSaved?(savedID)
+                    }
                     dismiss()
                 }
             } catch is CancellationError {

@@ -206,14 +206,18 @@ final class ProviderClientTests: XCTestCase {
 
     func testCreatesReuseIdempotencyKeyAndPreserveExclusiveAllDayEnds() async throws {
         for provider in CalendarProvider.allCases {
-            let fixture = try ProviderFixture([(200, rights(provider)), (201, ["id": "new"]),
-                                               (200, rights(provider)), (201, ["id": "new"])])
             var draft = try ProviderEventDraft(
                 start: ProviderDates.day("2026-06-03"),
                 end: ProviderDates.day("2026-06-05")
             )
             draft.title = "Réunion"
             draft.allDay = true
+            let assigned = provider == .google ? draft.id.uuidString.lowercased().replacingOccurrences(
+                of: "-",
+                with: ""
+            ) : "new"
+            let fixture = try ProviderFixture([(200, rights(provider)), (201, ["id": assigned]),
+                                               (200, rights(provider)), (201, ["id": assigned])])
             for _ in 1 ... 2 {
                 try await fixture.client(provider).save(draft, in: calendar)
             }
@@ -446,5 +450,53 @@ extension ProviderClientTests {
         XCTAssertTrue(next.events.isEmpty)
         let calls = await fixture.calls
         XCTAssertTrue(calls.allSatisfy { $0.url?.path == "/v1.0/me/calendars/secondary/calendarView" })
+    }
+}
+
+extension ProviderClientTests {
+    func testStalePreflightRejectsChangedFieldsWithTheSameVersion() async throws {
+        for provider in CalendarProvider.allCases {
+            let initial = event(provider)
+            var current = initial
+            current[provider == .google ? "summary" : "subject"] = "Changed since list"
+            let fixture = try ProviderFixture([(200, finalPage(provider, [initial])), (200, rights(provider)),
+                                               (200, current)])
+            let client = fixture.client(provider)
+            let window = try await client.fetch(calendar, in: range)
+            var draft = try ProviderEventDraft(XCTUnwrap(window.events["item"]))
+            draft.title = "Attempted overwrite"
+            do {
+                try await client.save(draft, in: calendar)
+                XCTFail("Changed preflight item was overwritten")
+            } catch { XCTAssertEqual(error as? ProviderFailure, .conflict) }
+            let requests = await fixture.calls
+            XCTAssertTrue(requests.allSatisfy { $0.httpMethod == "GET" })
+        }
+    }
+
+    func testPartialReadPendingDeleteAndMismatchedPatchIdentityAreNeverConfirmed() async throws {
+        for provider in CalendarProvider.allCases {
+            let item = event(provider)
+            let fixture = try ProviderFixture([
+                (206, finalPage(provider, [item])),
+                (200, finalPage(provider, [item])),
+                (200, rights(provider)), (200, item), (202, [:]),
+                (200, rights(provider)), (200, item), (200, ["id": "elsewhere"]),
+            ])
+            let client = fixture.client(provider)
+            do {
+                _ = try await client.fetch(calendar, in: range)
+                XCTFail("HTTP partial content was accepted")
+            } catch { XCTAssertEqual(error as? ProviderFailure, .incomplete) }
+            let window = try await client.fetch(calendar, in: range)
+            var draft = try ProviderEventDraft(XCTUnwrap(window.events["item"]))
+            draft.title = "Revised"
+            for deleting in [true, false] {
+                do {
+                    try await client.save(draft, in: calendar, deleting: deleting)
+                    XCTFail("Unconfirmed operation reported success")
+                } catch { XCTAssertEqual(error as? ProviderFailure, .uncertain) }
+            }
+        }
     }
 }
