@@ -66,6 +66,8 @@ each release.
 - Swiping and pinching on busy calendars reuse month layouts and time zone labels, reducing repeated work during motion.
 - The mobile app supports higher refresh rates on ProMotion iPhones and reports its actual version and build in Settings.
 - Phone and iPad benchmark scenes now generate synthetic data locally, keeping private calendar fixtures out of app bundles and making the simulator build reproducible from public source.
+- On iPhone and iPad, events copied from another device show their calendar, location, complete date range and whether the original is editable here.
+- Calendar events without editing access show Check access on Mac, iPhone and iPad.
 
 ## [0.6.0] — 2026-10-15
 

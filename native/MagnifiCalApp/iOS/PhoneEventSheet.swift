@@ -41,7 +41,7 @@ struct PhoneEventSheet: View {
                                 .buttonStyle(.bordered)
                                 .accessibilityIdentifier("entry-edit")
                         }
-                        if engine.isProviderEvent(boxId) {
+                        if d.canEditOriginal {
                             Button("Edit original") { providerEditor = true }
                                 .buttonStyle(.bordered)
                                 .accessibilityIdentifier("edit-original")
@@ -69,8 +69,23 @@ struct PhoneEventSheet: View {
                     if let r = d.repeatText {
                         row(icon: "repeat", r)
                     }
+                    if let location = d.location, !location.isEmpty {
+                        row(icon: "mappin.and.ellipse", location)
+                            .accessibilityIdentifier("entry-location")
+                    }
                     if let p = d.provenance {
                         row(icon: d.provenanceIcon, p)
+                    }
+                    if d.displayCopy, !d.canEditOriginal {
+                        HStack(spacing: 12) {
+                            row(icon: "lock", "View only")
+                                .accessibilityIdentifier("entry-view-only")
+                            if engine.isProviderEvent(boxId) {
+                                Button("Check access") { providerEditor = true }
+                                    .frame(minHeight: 44)
+                                    .accessibilityIdentifier("entry-check-access")
+                            }
+                        }
                     }
                 }
                 .textSelection(.enabled)
@@ -227,6 +242,9 @@ struct PhoneEventSheet: View {
         var anchorLabel: String?
         var repeatText: String?
         var provenance: String?
+        var location: String?
+        var displayCopy = false
+        var canEditOriginal = false
         var provenanceIcon = "square.and.arrow.down"
         var color = "red"
         var notes = ""
@@ -263,6 +281,49 @@ struct PhoneEventSheet: View {
             let minutes = Int((dl.hour * 60).rounded())
             d.time = String(format: "due %02d:%02d", minutes / 60, minutes % 60)
             d.anchorLabel = sourceClock(local, displayed: YMD(dl.year, dl.month, dl.day))
+        }
+        if let copy = engine.externalEvent(for: src) {
+            let event = copy.event
+            d.displayCopy = true
+            d.title = event.title
+            d.color = event.color
+            d.location = event.location
+            d.provenance = copy.calendar.title
+            if engine.isProviderEvent(src) {
+                if let provider = engine.importedProvenance(src)?.label, provider != copy.calendar.title {
+                    d.provenance = provider + " · " + copy.calendar.title
+                }
+                d.canEditOriginal = engine.providerCalendars.canEditEvent(boxID: src)
+            }
+
+            // Use the complete occurrence, even if the selected segment starts in January.
+            var clock = DeadlineTZ.calendar(engine.mainTz)
+            if event.allDay {
+                clock.timeZone = .gmt
+            }
+            func day(_ date: Date) -> String {
+                let c = clock.dateComponents([.year, .month, .day], from: date)
+                guard let y = c.year, let m = c.month, let day = c.day else { return "" }
+                return fullDate(y, m - 1, day)
+            }
+            let last = event.allDay ? event.end.addingTimeInterval(-1) : event.end
+            let oneDay = clock.isDate(event.start, inSameDayAs: last)
+            d.kind = event.allDay ? (oneDay ? "All-day" : "Multi-day") : "Event"
+            d.when = day(event.start)
+            if !oneDay {
+                d.when += " – " + day(last)
+            }
+            if !event.allDay {
+                func time(_ date: Date) -> String {
+                    String(
+                        format: "%02d:%02d",
+                        clock.component(.hour, from: date),
+                        clock.component(.minute, from: date)
+                    )
+                }
+                d.time = time(event.start) + " – " + time(event.end)
+            }
+            return d
         }
         // Provenance from the display badges (imported / AI-created / recurrence ghost).
         let badges = engine.viewEventBadges()[boxId] ?? engine.viewBandBadges()[boxId] ?? []

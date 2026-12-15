@@ -62,3 +62,11 @@ In Mac Settings → Account → Compare devices or mobile More → Calendars and
 The check runs locally in the background only while this screen is open. It uses the stored records, sorted by ID. A recurring series counts once and a change of viewing zone or fetch time alone does not change the code. The check includes time, title, location for saved display copies, notes, tags, repeat rules and the covered dates. It excludes appearance, lane names, original device-only subscriptions, credentials, mail receipts and attachment files. Matching abbreviated SHA-256 codes are diagnostic evidence. They do not establish provider freshness or successful transport.
 
 The optional developer census hides calendar names and uses opaque calendar keys. Mobile debug builds create it only when launched with CC_STORE_CENSUS=1. Release builds no longer write a file or decode every inactive calendar after foregrounding.
+
+## Reproduce the Mac-to-mobile display check
+
+From `native/`, run `scripts/check-display-transfer.sh iPhone-17-Pro-Max iOS-26-5` or `scripts/check-display-transfer.sh iPad-Pro-11-inch-M5-12GB iOS-26-5`. Choose an installed device type and runtime using `xcrun simctl list devicetypes` and `xcrun simctl list runtimes`. The script creates and removes its own simulator. It needs Xcode with the generated project and a matching simulator runtime.
+
+The Mac test encodes two synthetic source records using the CloudKit record and asset codec. The script copies their fields into the simulator’s disposable demo store. The receiver decodes each record twice, starts without provider sign-in, finds both Google meetings and an Outlook trip, and reopens its saved copy after termination. Check the location, access controls, complete Dec 31–Jan 2 date range and comparison code `4C91 20A1 1F14`. The script verifies both saved documents against the original Mac payloads, including randomized revisions, and checks that no upload is pending. The standalone UI test also works without the script using locally generated samples. Only the script verifies that the exact records crossed processes.
+
+This tests the record format, display, duplicate delivery and local persistence. The file handoff substitutes for private iCloud delivery. It cannot verify a deployed CloudKit schema, credentials, push notifications or convergence between signed-in devices.

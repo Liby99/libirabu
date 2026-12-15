@@ -347,6 +347,53 @@
             XCTAssertEqual(task(1, completed: true).label, "Buy tickets")
         }
 
+        func testDisplayCopiesWithoutSigningInAfterRelaunch() {
+            func relaunch(_ payload: String) {
+                app.terminate()
+                app.launchEnvironment["CC_BENCH_PAYLOAD"] = payload
+                app.launch()
+                XCTAssertTrue(app.buttons["new-event"].waitForExistence(timeout: 15))
+            }
+
+            func checkCopy(_ title: String, label: String) {
+                find(title)
+                XCTAssertTrue(app.staticTexts[title].firstMatch.waitForExistence(timeout: 5))
+                XCTAssertTrue(app.staticTexts[label].firstMatch.waitForExistence(timeout: 5))
+                XCTAssertTrue(app.buttons["entry-check-access"].firstMatch.waitForExistence(timeout: 5))
+                XCTAssertFalse(app.buttons["edit-original"].exists)
+                XCTAssertFalse(app.buttons["entry-edit"].exists)
+                XCTAssertFalse(app.buttons["entry-delete"].exists)
+                XCTAssertFalse(app.buttons["invite-guests"].exists)
+            }
+
+            relaunch("display-copies")
+            checkCopy("Harbor rehearsal", label: "Google Calendar · Studio schedule")
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", "Pier 3"))
+                .firstMatch.waitForExistence(timeout: 5))
+            capture("Google display copy")
+            tap("entry-check-access")
+            XCTAssertTrue(app.buttons["Calendar accounts"].firstMatch.waitForExistence(timeout: 5))
+            XCTAssertFalse(app.buttons["Save"].exists)
+            capture("Calendar access on receiving device")
+
+            relaunch("resume-test-store")
+            checkCopy("Winter crossing", label: "Microsoft Outlook · Field trips")
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(
+                format: "label CONTAINS %@ AND label CONTAINS %@", "December 31, 2026", "January 2, 2027"
+            )).firstMatch.waitForExistence(timeout: 5))
+            capture("Outlook trip after relaunch")
+            tap("entry-done")
+            checkCopy("Harbor encore", label: "Google Calendar · Studio schedule")
+            tap("entry-done")
+            tap("calendar-more")
+            tap("Calendars and sync")
+            tap("compare-calendars")
+            let code = app.descendants(matching: .any)["calendar-comparison-code"].firstMatch
+            XCTAssertTrue(code.waitForExistence(timeout: 6))
+            XCTAssertEqual(code.value as? String, "4C91 20A1 1F14")
+            capture("Same code as Mac")
+        }
+
         func testDashboardNote() {
             tap("dashboard")
             tap("NOTE")
