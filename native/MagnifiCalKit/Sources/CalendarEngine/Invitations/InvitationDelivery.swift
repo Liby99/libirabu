@@ -85,7 +85,7 @@ public extension CalendarEngine {
     func sendInvitation(_ message: InvitationMessage, from account: InvitationMailAccount,
                         occurrence: InvitationOccurrence, boxID: String, expectedScope: String?,
                         previous: InvitationReceipt?, remember: Bool) async throws -> InvitationReceipt {
-        guard !Self.isDemoMode, ProcessInfo.processInfo.environment["CC_DEMO_DATADIR"] == nil,
+        guard !CalendarTestSession.isolated,
               let expectedScope, expectedScope == cloudAccountScope, !cloudReadOnly else {
             throw InvitationError.disabled
         }
@@ -111,9 +111,7 @@ public actor InvitationKeychain {
     public static let shared = InvitationKeychain()
 
     private func query(_ scope: String) throws -> [String: Any] {
-        let environment = ProcessInfo.processInfo.environment
-        guard environment["CC_DEMO"] == nil, environment["CC_DEMO_DATADIR"] == nil,
-              environment["XCTestConfigurationFilePath"] == nil else { throw InvitationError.disabled }
+        guard !CalendarTestSession.isolated else { throw InvitationError.disabled }
         #if DEBUG
             let key = "dev." + scope
         #else

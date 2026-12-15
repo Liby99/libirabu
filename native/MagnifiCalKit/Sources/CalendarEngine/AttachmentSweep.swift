@@ -61,8 +61,7 @@ public extension CalendarEngine {
     /// then), at most once per calendar day. Inert in demo recordings and under tests (both
     /// redirect the store), and only the LIVE engine sweeps — SwiftUI's throwaway engines don't.
     func scheduleAttachmentSweep() {
-        guard !Self.isDemoMode,
-              ProcessInfo.processInfo.environment["CC_DEMO_DATADIR"] == nil else { return }
+        guard !CalendarTestSession.isolated else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
             guard let self, Self.mainInstance === self else { return }
             let key = "cc.attachments.lastSweepDay"

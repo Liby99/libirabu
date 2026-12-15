@@ -5,7 +5,7 @@ public extension CalendarEngine {
     /// Call when the active calendar or account changes, on foregrounding and on
     /// explicit refresh. Reading stored grants never launches a browser.
     func refreshProviderCalendars() {
-        guard !Self.isDemoMode, ProcessInfo.processInfo.environment["CC_DEMO_DATADIR"] == nil else { return }
+        guard !CalendarTestSession.isolated else { return }
         providerCalendars.scheduleRefresh()
     }
 }
@@ -118,7 +118,7 @@ public final class ProviderCalendarSession {
 
     private var scope: String? {
         guard let engine, !engine.cloudReadOnly, let identity = engine.cloudAccountScope else { return nil }
-        if vault is ProviderKeychain, ProcessInfo.processInfo.environment["CC_DEMO_DATADIR"] != nil {
+        if vault is ProviderKeychain, CalendarTestSession.isolated {
             return nil
         }
         #if DEBUG

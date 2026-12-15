@@ -88,6 +88,24 @@ public struct RichFields: Codable, Sendable, Equatable {
     }
 }
 
+/// SwiftPM can run XCTest without an XCTest configuration file. Even a test that forgets its
+/// per-case store redirect must stay out of both the development and production app containers.
+enum CalendarTestSession {
+    static let fallbackStore: URL? = {
+        let process = ProcessInfo.processInfo
+        guard process.processName == "xctest" || process.processName.hasSuffix(".xctest")
+            || Bundle.main.bundleURL.pathExtension == "xctest"
+            || process.environment["XCTestConfigurationFilePath"] != nil else { return nil }
+        return FileManager.default.temporaryDirectory
+            .appendingPathComponent("MagnifiCal-tests-" + UUID().uuidString, isDirectory: true)
+    }()
+
+    static var isolated: Bool {
+        let env = ProcessInfo.processInfo.environment
+        return fallbackStore != nil || env["CC_DEMO_DATADIR"] != nil || !(env["CC_DEMO"] ?? "").isEmpty
+    }
+}
+
 /// The CalendarKit data root: a throwaway dir in demo/recording mode (so a recording NEVER touches the
 /// user's real calendar), else Application Support/CalendarKit. Shared by the store, the registry, and
 /// the cloud record cache so they all agree on where data lives.
@@ -105,6 +123,7 @@ func calendarKitBaseDir() -> URL {
     if let demo = ProcessInfo.processInfo.environment["CC_DEMO_DATADIR"], !demo.isEmpty {
         return URL(fileURLWithPath: demo, isDirectory: true)
     }
+    if let test = CalendarTestSession.fallbackStore { return test }
     let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
         ?? URL(fileURLWithPath: NSTemporaryDirectory())
     #if DEBUG

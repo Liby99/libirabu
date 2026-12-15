@@ -109,6 +109,7 @@ final class CloudSync: NSObject, CKSyncEngineDelegate {
     /// Reading it via SecTask is crash-safe (unlike constructing a CKContainer for a
     /// container the process isn't entitled to, which throws an uncatchable exception).
     static var isEntitled: Bool {
+        guard !CalendarTestSession.isolated else { return false }
         #if targetEnvironment(simulator)
             // Unsigned simulator builds cannot initialize CKContainer. Opt into
             // live development sync explicitly with an entitled simulator build.
