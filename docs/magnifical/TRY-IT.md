@@ -27,7 +27,7 @@ On Mac, press **⌘, → Account** and check the small label in iCloud. On iPhon
 ## Five minutes on Mac
 
 1. Open **Settings → Account → Compare devices**. Check the active calendar name and the comparison code. **Manage calendar accounts** should offer Google and Microsoft. Connections are disabled in the offline preview.
-2. Open a saved local timed event. In the event drawer, click the **Invite guests** envelope. Use `owner@example.invalid` and `guest@example.invalid`, add a sentence and review it. Check the event time, your message and the calendar and email export options. Close without sending.
+2. Double-click a saved local timed event. In the 2026 preview, try **Studio** at noon Eastern on December 15. In the drawer, click the **Invite guests** envelope. Use `owner@example.invalid` and `guest@example.invalid`, add a sentence and click **Review**. Check the time, your message, **Export .ics** and **Export .eml**. Sending is disabled in the preview.
 3. Add two checklist lines to a test note. Toggle the second item on the dashboard and undo with ⌘Z. Only that line should change.
 4. Pinch from year through month and week to day and back. Track one event. Its position should stay coherent through zoom and the calendar should stay responsive. Use a Release build on real hardware for [frame measurements](performance.md).
 
