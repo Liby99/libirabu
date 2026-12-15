@@ -50,18 +50,28 @@ extension CalendarEngine {
     func refreshExternalDisplay() {
         imported.events.removeAll { $0.id.hasPrefix("external-") }
         imported.bands.removeAll { $0.id.hasPrefix("external-") }
-        let native = Set((imported.events.map(\.id) + imported.bands.map(\.id)).map {
-            ExternalCalendarSnapshot.opaqueID("import", $0)
-        })
-        var rows = ExternalDisplayRows()
-        var seen = Set<String>()
-        for source in externalSnapshots {
-            for event in source.events where !native.contains(event.id) && seen.insert(event.id).inserted {
-                rows.append(event, zone: mainTz)
+        let sources = externalSnapshots
+        let count = sources.reduce(0) { $0 + $1.events.count }
+        if count > 0 {
+            // Native rows take precedence. One set also deduplicates the remaining
+            // provider occurrences, preserving first-seen order across all sources.
+            var seen = Set<String>(minimumCapacity: imported.events.count + imported.bands.count + count)
+            for event in imported.events {
+                seen.insert(ExternalCalendarSnapshot.opaqueID("import", event.id))
             }
+            for band in imported.bands {
+                seen.insert(ExternalCalendarSnapshot.opaqueID("import", band.id))
+            }
+            let zone = DeadlineTZ.concrete(mainTz)
+            var rows = ExternalDisplayRows()
+            for source in sources {
+                for event in source.events where seen.insert(event.id).inserted {
+                    rows.append(event, zone: zone)
+                }
+            }
+            imported.events += rows.timed
+            imported.bands += rows.bands
         }
-        imported.events += rows.timed
-        imported.bands += rows.bands
         caches.editGen &+= 1
         caches.deadlineGen &+= 1
         chrome.contentRevision &+= 1
@@ -93,10 +103,30 @@ struct ExternalDisplayRows {
     var timed: [TimedEvent] = []
     var bands: [BandEvent] = []
 
+    private struct Day: Hashable {
+        let year, month, day: Int
+    }
+
+    // Scoped to this projection. Dates in the same zone share day boundaries,
+    // including the short or long day at a daylight saving change.
+    private var intervals: [Day: DateInterval] = [:]
+    private var yearEnds: [Int: Date] = [:]
+    private var anchor: String?
+    private var local = Calendar(identifier: .gregorian)
+    private static let floating: Calendar = {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = .gmt
+        return cal
+    }()
+
     mutating func append(_ row: ExternalCalendarSnapshot.Event, zone: String) {
         guard row.start < row.end else { return }
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = row.allDay ? .gmt : TimeZone(identifier: DeadlineTZ.iana(zone)) ?? .gmt
+        if !row.allDay, anchor != zone {
+            anchor = DeadlineTZ.concrete(zone)
+            local.timeZone = TimeZone(identifier: DeadlineTZ.iana(zone)) ?? .gmt
+            intervals.removeAll(keepingCapacity: true)
+        }
+        let cal = row.allDay ? Self.floating : local
         var start = row.start
         let end = row.end
         while start < end {
@@ -105,15 +135,29 @@ struct ExternalDisplayRows {
             let suffix = start == row.start ? "" : "-\(y)-\(month)-\(day)"
             let id = row.boxID + suffix
             if row.allDay {
-                guard let limit = cal.date(from: DateComponents(year: y + 1, month: 1, day: 1)) else { return }
+                if yearEnds[y] == nil {
+                    yearEnds[y] = cal.date(from: DateComponents(year: y + 1, month: 1, day: 1))
+                }
+                guard let limit = yearEnds[y] else { return }
                 let next = min(end, limit)
                 guard next > start else { return }
-                let length = cal.dateComponents([.day], from: start, to: next).day ?? 1
+                // Only floating GMT dates have fixed-length days. Retain the
+                // original calendar calculation for non-midnight legacy values.
+                let span = next.timeIntervalSince(start) / 86400
+                let length = Int(exactly: span) ?? cal.dateComponents([.day], from: start, to: next).day ?? 1
                 bands.append(BandEvent(id: id, year: y, month: month - 1, track: 0, startDay: day,
                                        endDay: day + max(0, length - 1), title: row.title, color: row.color))
                 start = next
             } else {
-                guard let midnight = cal.dateInterval(of: .day, for: start)?.end, midnight > start else { return }
+                let key = Day(year: y, month: month, day: day)
+                let midnight: Date
+                if let cached = intervals[key], cached.start <= start, start < cached.end {
+                    midnight = cached.end
+                } else {
+                    guard let interval = cal.dateInterval(of: .day, for: start), interval.end > start else { return }
+                    intervals[key] = interval
+                    midnight = interval.end
+                }
                 let next = min(end, midnight)
                 let from = Self.hour(c)
                 let to = next == midnight ? 24 : Self.hour(cal.dateComponents([.hour, .minute, .second], from: next))
@@ -121,7 +165,7 @@ struct ExternalDisplayRows {
                 let until = to > from ? to : min(24, from + next.timeIntervalSince(start) / 3600)
                 timed.append(TimedEvent(id: id, year: y, month: month - 1, day: day,
                                         startHour: from, endHour: until, title: row.title,
-                                        color: row.color, anchorTz: DeadlineTZ.concrete(zone)))
+                                        color: row.color, anchorTz: anchor))
                 start = next
             }
         }
