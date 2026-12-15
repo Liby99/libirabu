@@ -377,7 +377,7 @@ public final class CalendarEngine {
     /// that the target MagnifiCal calendar is still active before calling either.
     public var onExternalCalendarSnapshot: ((ExternalCalendarSnapshot) -> Void)?
     public var onRemoveExternalCalendar: ((String) -> Void)?
-    public private(set) lazy var providerCalendars = ProviderCalendarSession(engine: self)
+    public internal(set) lazy var providerCalendars = ProviderCalendarSession(engine: self)
 
     // A blocking modal (the delete-confirm dialog) is up. Mirrored from the UI so the signed app's
     // menu-driven shortcuts (⌘I assistant, ⌘Z undo) — which bypass the calendar's key monitor — can

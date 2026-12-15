@@ -1,7 +1,11 @@
 import Foundation
 
-public enum CalendarProvider: String, CaseIterable, Codable, Sendable {
+public enum CalendarProvider: String, CaseIterable, Codable, Sendable, Identifiable {
     case google, microsoft
+
+    public var id: String {
+        rawValue
+    }
 
     public var title: String {
         switch self {
@@ -128,7 +132,7 @@ public struct ProviderEventDraft: Identifiable, Sendable {
 enum ProviderFailure: Error, LocalizedError, Equatable {
     case readOnly, meeting, specialEvent, missingVersion, conflict, reconnect, noAccess
     case invalidResponse, incomplete, gone, busy, offline, uncertain, invalidEvent
-    case configuration, keychain, cancelled, callback, consent, accountMismatch, unavailable
+    case configuration, keychain, entitlement, cancelled, callback, consent, accountMismatch, unavailable
 
     var errorDescription: String? {
         switch self {
@@ -148,6 +152,7 @@ enum ProviderFailure: Error, LocalizedError, Equatable {
         case .invalidEvent: "Check the event title, start and end."
         case .configuration: "Enter a public client ID registered for this app."
         case .keychain: "Couldn’t access the device Keychain. Unlock your device and try again."
+        case .entitlement: "This build lacks Keychain access. Install a signed build to connect calendar accounts."
         case .cancelled: "Sign-in cancelled."
         case .callback: "Sign-in could not be verified. Check the app registration and try again."
         case .consent: "Allow calendar access and offline refresh to connect this account."

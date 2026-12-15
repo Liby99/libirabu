@@ -38,6 +38,9 @@ actor ProviderKeychain: ProviderVault {
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var output: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &output)
+        if status == errSecMissingEntitlement {
+            throw ProviderFailure.entitlement
+        }
         if status == errSecItemNotFound {
             return []
         }
@@ -60,8 +63,14 @@ actor ProviderKeychain: ProviderVault {
             kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
         ]
         var status = SecItemUpdate(query as CFDictionary, fields as CFDictionary)
+        if status == errSecMissingEntitlement {
+            throw ProviderFailure.entitlement
+        }
         if status == errSecItemNotFound {
             status = SecItemAdd(query.merging(fields) { _, new in new } as CFDictionary, nil)
+        }
+        if status == errSecMissingEntitlement {
+            throw ProviderFailure.entitlement
         }
         guard status == errSecSuccess else { throw ProviderFailure.keychain }
     }
