@@ -20,6 +20,10 @@ The central interaction is the same on every screen. A year of plans becomes a m
 3. Make external occurrences available on other devices with reliable source identity, deletion and freshness semantics. Enable writes per authorized account. Independently build message composition, transport and replies.
 4. Validate on hardware and across production-equivalent CloudKit environments before promising parity or a frame rate. Continue measuring after every significant layout or synchronization change.
 
+## Apple Watch companion
+
+[Try the Crown study](watch/index.html) or [review the four scales](watch/README.md). Open on a dark timeline of today. The Digital Crown zooms continuously between Year, Month, Week and Day. Touch selects a date and moves through time. Show calendar events only. The paired iPhone supplies a [small offline copy](watch/delivery.md) with an explicit warning when coverage is incomplete.
+
 ## Working and publishing
 
 [Try the Mac build and check sync across devices](TRY-IT.md). [Install MagnifiCal on iPhone and iPad](install.md) for development or TestFlight.
