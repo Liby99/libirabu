@@ -86,6 +86,32 @@
             capture("Offline accounts")
         }
 
+        func testInvitationReviewAndExport() {
+            tap("new-event")
+            title("Ferry")
+            tap("entry-save")
+            find("Ferry")
+            tap("invite-guests")
+            for (id, text) in [("invite-from", "owner@example.invalid"),
+                               ("invite-to", "guest@example.invalid"),
+                               ("invite-message", "Meet by the pier.")] {
+                let field = app.descendants(matching: .any)[id].firstMatch
+                XCTAssertTrue(field.waitForExistence(timeout: 5))
+                field.tap()
+                field.typeText(text)
+            }
+            tap("invite-review")
+            XCTAssertTrue(app.buttons["invite-export-calendar"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["invite-export-email"].exists)
+            XCTAssertFalse(app.buttons["invite-send"].exists)
+            XCTAssertTrue(app.staticTexts["invite-preview"].label.contains("Meet by the pier."))
+            capture("Invitation review")
+            tap("invite-back")
+            tap("Cancel")
+            tap("Discard")
+            XCTAssertTrue(app.buttons["entry-edit"].waitForExistence(timeout: 5))
+        }
+
         func testDashboardNote() {
             tap("dashboard")
             tap("NOTE")
