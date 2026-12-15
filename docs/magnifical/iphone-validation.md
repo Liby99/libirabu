@@ -33,3 +33,7 @@ The 11-inch iPad Pro simulator passed the time-zone flow and Compare devices wit
 The third-generation SE test used two identically named tasks after a heading and a blank line. It checked the second task, reopened the raw note to verify the completion time, then unchecked it. In a separate flow, a weekly event received a series note and a different occurrence note. Completing the occurrence task left the series task unchanged after dismissing and reopening the event.
 
 On this 375-point phone the system sheet scaled a proposed 44-point button to 42.12 points. Both flows passed with a 48-point minimum and assertions on the actual tappable bounds. The release build uses the same control sizes. The tests exercise a demo store. Cross-device delivery still requires separate verification.
+
+## Regression before the first Duo run
+
+Xcode 27.3 with an iPhone 17 Pro running iOS 26.5 passed all 11 ordinary-phone tests in the fold layout worktree. These cover time zones, comparison and undo, event editing, note editing, unsaved changes, offline provider copies after relaunch, both invitation exports, rotation, account gating, recurring notes and individual task toggles. XCTest spent extended intervals waiting for the keyboard to settle in the discard test. Use real device traces to judge input latency. This run did not involve iCloud, external accounts or the Duo hinge.

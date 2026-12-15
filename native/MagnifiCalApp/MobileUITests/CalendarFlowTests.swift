@@ -155,6 +155,80 @@
         }
 
         #if compiler(>=6.4)
+            func testDuoDatePathAndNoteSurviveChangingDisplays() throws {
+                guard #available(iOS 27.1, *), let hinge = XCUIDevice.shared.hinge else {
+                    throw XCTSkip("Requires an iPhone Duo simulator")
+                }
+                let start = hinge.angle
+                defer {
+                    hinge.angle = start
+                    XCUIDevice.shared.orientation = .portrait
+                }
+                let device = XCUIDevice.shared
+                hinge.angle = 0
+                device.orientation = .portrait
+                let cover = app.frame
+                tap("calendar-more")
+                tap("Go to current")
+                tap("Day")
+                capture("Duo cover day")
+                device.orientation = .landscapeRight
+                let today = app.buttons["today"].firstMatch
+                XCTAssertTrue(today.wait(for: \.isHittable, toEqual: true, timeout: 6))
+                XCTAssertTrue(app.frame.contains(today.frame))
+                capture("Duo cover landscape")
+                hinge.angle = .pi
+                let week = app.buttons["calendar.week"].firstMatch
+                let month = app.buttons["calendar.month"].firstMatch
+                let day = app.descendants(matching: .any)["calendar.day"].firstMatch
+                XCTAssertTrue(day.waitForExistence(timeout: 10))
+                XCTAssertTrue(week.label.hasPrefix("Week "))
+                XCTAssertTrue(month.isHittable)
+                XCTAssertTrue(week.isHittable)
+                XCTAssertLessThan(week.frame.midY, app.frame.midY)
+                XCTAssertLessThan(month.frame.maxX, week.frame.minX)
+                let date = day.label
+                capture("Duo spelled out date")
+                hinge.angle = .pi / 2
+                let panel = app.otherElements["dashboard.dock"].firstMatch
+                XCTAssertTrue(panel.waitForExistence(timeout: 6))
+                XCTAssertEqual(day.label, date)
+                XCTAssertLessThan(week.frame.maxX, panel.frame.minX)
+                tap("NOTE")
+                tap("edit-scope-note")
+                let field = app.textViews["note-text"].firstMatch
+                XCTAssertTrue(field.waitForExistence(timeout: 6))
+                field.tap()
+                let message = "Bring the blue folder"
+                field.typeText(message)
+                func check(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+                    XCTAssertTrue(field.waitForExistence(timeout: 6), file: file, line: line)
+                    XCTAssertEqual(field.value as? String, message, file: file, line: line)
+                    XCTAssertTrue(app.buttons["note-save"].isHittable, name, file: file, line: line)
+                    capture(name)
+                }
+                check("Duo book note")
+                device.orientation = .portrait
+                check("Duo tabletop note")
+                hinge.angle = .pi
+                check("Duo tall note")
+                hinge.angle = 0
+                XCTAssertTrue(app.wait(for: \.frame, toEqual: cover, timeout: 8))
+                check("Duo cover note")
+                hinge.angle = .pi
+                device.orientation = .landscapeRight
+                check("Duo wide note")
+                hinge.angle = .pi / 2
+                tap("note-save")
+                XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+                XCTAssertTrue(panel.waitForExistence(timeout: 5))
+                XCTAssertEqual(day.label, date)
+                tap("edit-scope-note")
+                XCTAssertTrue(field.waitForExistence(timeout: 6))
+                XCTAssertEqual(field.value as? String, message)
+                capture("Duo reopened note")
+            }
+
             /// Change the real simulator hinge, then check the resulting view
             /// geometry. Hinge angle alone doesn't establish the current layout.
             func testDuoFivePosesKeepSelectionAndDraft() throws {

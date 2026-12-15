@@ -88,3 +88,9 @@ The app in `30c67ac` passed the three new text-size tests on the 11-inch Pro. Th
 The original window test restored the full frame just before rotating, but iPadOS sometimes reopened the 375 pt window on the next landscape launch. Closing the sheet, maximizing and verifying the dock before rotation fixed the test isolation issue. The revised window test and the following landscape day, paging and pinch test passed in a single run. The remaining iPad sizes retain their earlier coverage in the table above.
 
 Use the [validation matrix](validation.md) for physical keyboard and pointer behavior, sustained presentation rates on hardware and signed CloudKit sync. These simulator checks cover layout, gestures, local editing and the invitation review and export interface.
+
+## Fold-aware layout regression on 15 December 2026
+
+With Xcode 27.3 and iOS 26.5, the 13-inch M5 Pro passed five selected flows including entry and note drafts, two-way rotation, pinch and day paging, and ⌘J after discarding an edit. A fresh 11-inch M5 Pro passed all nine TabletLayoutTests at 6b8627a, including the narrow window and larger text cases. These were headless XCTest runs with fictional data.
+
+The older 11-inch test device sometimes restored the narrow landscape window after maximizing in portrait. The rotation check now restores and verifies the expected full screen while retaining the separate narrow window tests. One shortcut check failed there on both the new and earlier code. Tapping Today alone did not help. After a simulator shutdown and restart, the same ⌘J test passed on that original device as well. Physical keyboard and prolonged window-switching checks are still needed.
