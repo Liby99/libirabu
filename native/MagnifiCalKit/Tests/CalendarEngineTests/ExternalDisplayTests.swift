@@ -38,7 +38,9 @@ final class ExternalDisplayTests: XCTestCase {
         // Date-line jump, absent midnight, half-hour DST, fall-back, and pre-2001
         // dates. Reuse the same projection so a stale day cache would be visible.
         let cases: [(String, Date)] = [
+            ("Pacific/Kwajalein", DeadlineTZ.instant(1969, 8, 30, 13)),
             ("Pacific/Apia", DeadlineTZ.instant(2011, 11, 30, 10)),
+            ("America/New_York", DeadlineTZ.instant(2026, 2, 8, 7)),
             ("America/Sao_Paulo", DeadlineTZ.instant(2018, 10, 4, 3)),
             ("Australia/Lord_Howe", DeadlineTZ.instant(2026, 3, 4, 15)),
             ("America/New_York", DeadlineTZ.instant(2026, 10, 1, 6)),
@@ -57,32 +59,78 @@ final class ExternalDisplayTests: XCTestCase {
                 return Double(c.hour!) + Double(c.minute!) / 60 + Double(c.second!) / 3600
             }
             let offsets = [0, 1, -1, 0.25, -0.5, -0.001, 125.99, -1321, -3600, 4825, -86400, 86417]
-            for (i, offset) in offsets.enumerated() {
-                let start = pivot.addingTimeInterval(offset)
-                let end = start.addingTimeInterval(i.isMultiple(of: 3) ? 100_123 : 2143.75)
-                let event = Event(id: "\(zone)-\(i)", title: "Timing", start: start, end: end, color: "blue")
-                var index = rows.timed.count
-                rows.append(event, zone: zone)
-                var date = start
-                while date < end {
-                    let fields = calendar.dateComponents([.year, .month, .day], from: date)
-                    let midnight = try XCTUnwrap(calendar.dateInterval(of: .day, for: date)?.end)
-                    guard midnight > date else { return XCTFail("No next boundary for \(date) in \(zone)") }
-                    let next = min(midnight, end)
-                    let y = try XCTUnwrap(fields.year), m = try XCTUnwrap(fields.month), d = try XCTUnwrap(fields.day)
-                    let from = hour(date), to = next == midnight ? 24 : hour(next)
-                    let until = to > from ? to : min(24, from + next.timeIntervalSince(date) / 3600)
-                    let id = event.boxID + (date == start ? "" : "-\(y)-\(m)-\(d)")
-                    let expected = TimedEvent(id: id, year: y, month: m - 1, day: d, startHour: from, endHour: until,
-                                              title: event.title, color: event.color,
-                                              anchorTz: DeadlineTZ.concrete(zone))
-                    guard index < rows.timed.count else { return XCTFail("Missing \(id)") }
-                    XCTAssertEqual(rows.timed[index], expected, id)
-                    index += 1
-                    date = next
+            // Exercise the first lookup for a date and reuse it both before
+            // and after crossing a boundary, including exact midnight.
+            let durations: [Double] = [600, 100_123, 2143.75, 86400, 1, 3600]
+            for (i, duration) in durations.enumerated() {
+                for (j, offset) in offsets.enumerated() {
+                    let start = pivot.addingTimeInterval(offset)
+                    let end = start.addingTimeInterval(duration)
+                    let event = Event(id: "\(zone)-\(i)-\(j)", title: "Timing", start: start, end: end, color: "blue")
+                    var index = rows.timed.count
+                    rows.append(event, zone: zone)
+                    var date = start
+                    while date < end {
+                        let fields = calendar.dateComponents([.year, .month, .day], from: date)
+                        let midnight = try XCTUnwrap(calendar.dateInterval(of: .day, for: date)?.end)
+                        guard midnight > date else { return XCTFail("No next boundary for \(date) in \(zone)") }
+                        let next = min(midnight, end)
+                        let y = try XCTUnwrap(fields.year), m = try XCTUnwrap(fields.month),
+                            d = try XCTUnwrap(fields.day)
+                        let from = hour(date), to = next == midnight ? 24 : hour(next)
+                        let until = to > from ? to : min(24, from + next.timeIntervalSince(date) / 3600)
+                        let id = event.boxID + (date == start ? "" : "-\(y)-\(m)-\(d)")
+                        let expected = TimedEvent(
+                            id: id,
+                            year: y,
+                            month: m - 1,
+                            day: d,
+                            startHour: from,
+                            endHour: until,
+                            title: event.title,
+                            color: event.color,
+                            anchorTz: DeadlineTZ.concrete(zone)
+                        )
+                        guard index < rows.timed.count else { return XCTFail("Missing \(id)") }
+                        XCTAssertEqual(rows.timed[index], expected, id)
+                        index += 1
+                        date = next
+                    }
+                    XCTAssertEqual(rows.timed.count, index, event.id)
                 }
-                XCTAssertEqual(rows.timed.count, index, event.id)
             }
+        }
+    }
+
+    func testPostMidnightRollbackKeepsMeetingsInTheRepeatedPartOfYesterday() {
+        // Newfoundland changed clocks at 00:01 on November 7, 2010.
+        // The next 59 minutes were back on November 6, starting at 23:01.
+        let zone = "America/St_Johns"
+        let firstMidnight = DeadlineTZ.instant(2010, 10, 7, 2.5)
+        typealias Segment = (day: Int, from: Double, to: Double)
+        let meetings: [(id: String, start: Int, end: Int, pieces: [Segment])] = [
+            ("before", -900, -300, [(6, 23.75, 23 + 55.0 / 60)]),
+            ("midnight", 0, 30, [(7, 0, 30.0 / 3600)]),
+            ("repeated", 120, 900, [(6, 23 + 2.0 / 60, 23.25)]),
+            ("exact", 1800, 3600, [(6, 23.5, 24)]),
+            ("overnight", 2700, 4500, [(6, 23.75, 24), (7, 0, 0.25)]),
+            ("after", 3900, 4500, [(7, 5.0 / 60, 0.25)]),
+        ]
+        for order in [meetings, Array(meetings.reversed())] {
+            var rows = ExternalDisplayRows()
+            var expected: [TimedEvent] = []
+            for item in order {
+                let row = Event(id: item.id, title: "Test", start: firstMidnight.addingTimeInterval(Double(item.start)),
+                                end: firstMidnight.addingTimeInterval(Double(item.end)))
+                rows.append(row, zone: zone)
+                for (i, piece) in item.pieces.enumerated() {
+                    let id = row.boxID + (i == 0 ? "" : "-2010-11-7")
+                    expected.append(TimedEvent(id: id, year: 2010, month: 10, day: piece.day,
+                                               startHour: piece.from, endHour: piece.to, title: row.title,
+                                               color: row.color, anchorTz: zone))
+                }
+            }
+            XCTAssertEqual(rows.timed, expected)
         }
     }
 

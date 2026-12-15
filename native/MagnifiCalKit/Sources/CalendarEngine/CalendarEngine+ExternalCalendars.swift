@@ -108,9 +108,10 @@ struct ExternalDisplayRows {
     private struct Clock {
         let dayKey: Double
         let hour: Double
+        let offset: Int
 
         init(_ instant: Date, calendar: Calendar) {
-            let offset = calendar.timeZone.secondsFromGMT(for: instant)
+            offset = calendar.timeZone.secondsFromGMT(for: instant)
             let utc = instant.timeIntervalSinceReferenceDate
             let wall = utc + Double(offset)
             dayKey = floor(wall / 86400)
@@ -136,8 +137,8 @@ struct ExternalDisplayRows {
         let bounds: DateInterval
     }
 
-    // These tables live for one refresh only. A wall day is just a lookup key.
-    // Foundation supplies the real boundaries, including short and long days.
+    // These tables live for one refresh only. Keep the zone's actual
+    // short, long and skipped days when the local offset changes.
     private var days: [Double: Day] = [:]
     private var yearEnds: [Int: Date] = [:]
     private var anchor: String?
@@ -148,13 +149,43 @@ struct ExternalDisplayRows {
         return cal
     }()
 
-    private mutating func day(containing start: Date, key: Double) -> Day? {
+    private func bounds(containing start: Date, clock: Clock) -> DateInterval? {
+        let zone = local.timeZone
+        let midnight = Date(timeIntervalSinceReferenceDate: clock.dayKey * 86400 - Double(clock.offset))
+        let next = midnight.addingTimeInterval(86400)
+        let before = midnight.addingTimeInterval(-1)
+        // Ordinary days occupy exactly 24 hours between local midnights.
+        // Ask Calendar to resolve any nearby transitions (including changes to
+        // the base offset), rather than assuming the day starts at 00:00.
+        if midnight <= start, start < next,
+           zone.secondsFromGMT(for: before) == clock.offset, zone.secondsFromGMT(for: next) == clock.offset,
+           zone.nextDaylightSavingTimeTransition(after: before).map({ $0 > next }) ?? true {
+            return DateInterval(start: midnight, end: next)
+        }
+        guard let interval = local.dateInterval(of: .day, for: start) else { return nil }
+        if interval.end > start {
+            return interval
+        }
+        // A rollback just after midnight can repeat the tail of yesterday.
+        // Calendar may return the *first* midnight, now in the past. Check the
+        // civil date on both sides of the second midnight, and cache only this
+        // repeated stretch so an earlier meeting still uses the first one.
+        let fields: Set<Calendar.Component> = [.year, .month, .day]
+        let today = local.dateComponents(fields, from: start)
+        guard start < next,
+              local.dateComponents(fields, from: next.addingTimeInterval(-1)) == today,
+              local.dateComponents(fields, from: next) != today else { return nil }
+        return DateInterval(start: start, end: next)
+    }
+
+    private mutating func day(containing start: Date, clock: Clock) -> Day? {
+        let key = clock.dayKey
         if let day = days[key], day.bounds.start <= start, start < day.bounds.end {
             return day
         }
         let c = local.dateComponents([.year, .month, .day], from: start)
         guard let y = c.year, let m = c.month, let d = c.day,
-              let interval = local.dateInterval(of: .day, for: start), interval.end > start else { return nil }
+              let interval = bounds(containing: start, clock: clock), interval.end > start else { return nil }
         let day = Day(year: y, month: m, day: d, bounds: interval)
         days[key] = day
         return day
@@ -174,7 +205,7 @@ struct ExternalDisplayRows {
         var start = row.start
         while start < row.end {
             let clock = Clock(start, calendar: local)
-            guard let d = day(containing: start, key: clock.dayKey) else { return }
+            guard let d = day(containing: start, clock: clock) else { return }
             let next = min(row.end, d.bounds.end)
             let from = clock.hour
             let to = next == d.bounds.end ? 24 : Clock(next, calendar: local).hour
