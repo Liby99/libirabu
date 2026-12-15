@@ -23,6 +23,10 @@ struct PhoneCalendarView: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var canvasViewport: Viewport?
     @State private var dockWidth: CGFloat?
+    // Keep each editor attached to the presenting sheet or window throughout a resize.
+    // Removing the drawer view that owned its presentation would discard the live draft.
+    @State private var dockedNote: MobileScopeNote?
+    @State private var sheetNote: MobileScopeNote?
     @Environment(\.colorScheme) private var scheme
     @AppStorage("cc.fpsHUD") private var hudPref = false // same key as the Mac's Developer toggle
     @State private var sheetItem: SheetItem?
@@ -56,7 +60,7 @@ struct PhoneCalendarView: View {
             calendarPane(theme: theme)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("calendar.viewport")
-            if showDash, let dockWidth {
+            if showDash, let dockWidth, sheetNote == nil {
                 dashboard(theme: theme, docked: true)
                     .frame(width: dockWidth)
                     .accessibilityElement(children: .contain)
@@ -85,10 +89,12 @@ struct PhoneCalendarView: View {
             navigateDashboard(nav)
         }) {
             dashboard(theme: theme, docked: false)
+                .sheet(item: $sheetNote) { MobileNoteEditor(engine: engine, note: $0) }
                 .presentationDetents([.medium, .large])
                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
                 .presentationDragIndicator(.visible)
         }
+        .sheet(item: $dockedNote) { MobileNoteEditor(engine: engine, note: $0) }
         .sheet(item: $draft) { entry in
             MobileEntryEditor(engine: engine, entry: entry) { id in
                 engine.revealAndSelect(id: id)
@@ -106,11 +112,21 @@ struct PhoneCalendarView: View {
         }
     }
 
-    /// The editor, tab and navigation state live above the presentation change. A sheet
-    /// dismissal caused by widening the window must leave the newly docked panel open.
+    // A note opened from the compact dashboard keeps its presenting sheet until editing
+    // finishes. Conversely, when a docked window narrows behind an active editor, wait for
+    // the editor to close before presenting a dashboard sheet in the same window.
+    private var canPresentDashboardSheet: Bool {
+        dockWidth == nil && dockedNote == nil && draft == nil && sheetItem == nil &&
+            !showCalendars && !showSearch
+    }
+
     private var dashboardSheet: Binding<Bool> {
-        Binding(get: { showDash && dockWidth == nil },
-                set: { if dockWidth == nil { showDash = $0 } })
+        Binding(get: { sheetNote != nil || (showDash && canPresentDashboardSheet) },
+                set: {
+                    if sheetNote == nil, canPresentDashboardSheet {
+                        showDash = $0
+                    }
+                })
     }
 
     private func dashboard(theme: Theme, docked: Bool) -> some View {
@@ -125,6 +141,7 @@ struct PhoneCalendarView: View {
         return PhoneDashboardDrawer(engine: engine, theme: theme, tab: $dashTab,
                                     onReveal: { activate(.reveal($0)) },
                                     onJumpNote: { activate(.note($0)) })
+            .environment(\.dashboardNoteEditor, docked ? $dockedNote : $sheetNote)
     }
 
     private func navigateDashboard(_ nav: PendingNav) {
