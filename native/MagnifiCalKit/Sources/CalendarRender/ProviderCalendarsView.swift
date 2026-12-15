@@ -13,6 +13,7 @@ public struct ProviderCalendarsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.webAuthenticationSession) private var browser
     @State private var create: ProviderEventEdit?
+    @State private var addProvider: CalendarProvider?
     @State private var prompt: Prompt?
     @State private var editorError: String?
 
@@ -21,102 +22,128 @@ public struct ProviderCalendarsView: View {
     }
 
     public var body: some View {
-        NavigationStack {
-            Form {
-                if !session.available {
-                    Section {
-                        Label("Calendar accounts are unavailable until iCloud finishes checking this device.",
-                              systemImage: "icloud.slash")
+        Group {
+            #if os(macOS)
+                VStack(spacing: 0) {
+                    accountsForm
+                    Divider()
+                    HStack {
+                        refreshButton
+                        Spacer()
+                        Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
                     }
-                } else {
-                    if let issue = editorError ?? session.message {
-                        Section { warning(issue) }
-                    }
-                    ForEach(session.accounts) { account in
-                        accountSection(account)
-                    }
-                    if !disconnected.isEmpty {
-                        Section {
-                            ForEach(disconnected) { snapshot in
-                                VStack(alignment: .leading, spacing: 6) {
-                                    Text(snapshot.title).fontWeight(.medium)
-                                    Text(snapshot.provider == .google ? "Google Calendar" : "Microsoft Outlook")
-                                        .font(.caption).foregroundStyle(.secondary)
-                                    freshness(snapshot)
-                                    removeButton(snapshot.id, title: snapshot.title)
-                                }
-                            }
-                        } header: {
-                            Text("View only on this device")
-                        } footer: {
-                            Text("Sign in and choose the same calendar to edit these events here.")
+                    .padding(14)
+                }
+                .frame(width: 520, height: 540)
+                .sheet(item: $addProvider) { provider in
+                    ConnectProviderView(provider: provider, session: session)
+                }
+            #else
+                NavigationStack {
+                    accountsForm
+                        .navigationTitle("Calendar accounts")
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
+                            ToolbarItem(placement: .primaryAction) { refreshButton }
                         }
+                }
+            #endif
+        }
+        .tint(Theme.accent)
+        .task { await session.refresh() }
+        .sheet(item: $create) { edit in
+            ProviderEventEditor(engine: engine, edit: edit)
+        }
+        .alert(prompt?.title ?? "", isPresented: Binding(get: { prompt != nil }, set: {
+            if !$0 {
+                prompt = nil
+            }
+        }),
+        presenting: prompt) { value in
+            Button(value.action, role: value.isDestructive ? .destructive : nil) {
+                Task {
+                    switch value {
+                    case let .select(calendar): await session.select(calendar)
+                    case let .remove(id, _): await session.remove(calendarID: id)
+                    case let .signOut(account): await session.signOut(account)
                     }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { value in
+            Text(value.detail(cloud: engine.syncMonitor.cloudEnabled))
+        }
+    }
+
+    @ViewBuilder private var refreshButton: some View {
+        if session.isBusy {
+            ProgressView().controlSize(.small)
+        } else {
+            Button {
+                editorError = nil
+                Task { await session.refresh() }
+            } label: {
+                Label("Refresh", systemImage: "arrow.clockwise")
+            }
+            .disabled(!session.available)
+        }
+    }
+
+    private var accountsForm: some View {
+        Form {
+            if let reason = session.unavailableReason {
+                Section {
+                    Label(reason, systemImage: "icloud.slash").fixedSize(horizontal: false, vertical: true)
+                }
+            } else {
+                if let issue = editorError ?? session.message {
+                    Section { warning(issue) }
+                }
+                ForEach(session.accounts) { account in
+                    accountSection(account)
+                }
+                if !disconnected.isEmpty {
                     Section {
-                        ForEach(CalendarProvider.allCases, id: \.rawValue) { provider in
+                        ForEach(disconnected) { snapshot in
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(snapshot.title).fontWeight(.medium)
+                                Text(snapshot.provider == .google ? "Google Calendar" : "Microsoft Outlook")
+                                    .font(.caption).foregroundStyle(.secondary)
+                                freshness(snapshot)
+                                removeButton(snapshot.id, title: snapshot.title)
+                            }
+                        }
+                    } header: {
+                        Text("View only on this device")
+                    } footer: {
+                        Text("Sign in and choose the same calendar to edit these events here.")
+                    }
+                }
+                Section {
+                    ForEach(CalendarProvider.allCases, id: \.rawValue) { provider in
+                        #if os(macOS)
+                            Button { addProvider = provider } label: {
+                                Label("Connect \(provider.title)…", systemImage: "person.crop.circle.badge.plus")
+                            }
+                            .buttonStyle(.borderless)
+                        #else
                             NavigationLink {
                                 ConnectProviderView(provider: provider, session: session)
                             } label: {
                                 Label("Connect \(provider.title)", systemImage: "person.crop.circle.badge.plus")
                             }
-                        }
-                    } header: {
-                        Text("Add an account")
-                    } footer: {
-                        Text("Choose calendars for “\(engine.activeCalendarName)” after signing in. " +
-                            "Events refresh when a connected device opens MagnifiCal or requests an update.")
+                        #endif
                     }
-                }
-            }
-            .formStyle(.grouped)
-            .disabled(session.isBusy)
-            .navigationTitle("Calendar accounts")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") { dismiss() }
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    if session.isBusy {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Button {
-                            editorError = nil
-                            Task { await session.refresh() }
-                        } label: {
-                            Label("Refresh", systemImage: "arrow.clockwise")
-                        }
-                        .disabled(!session.available)
-                    }
+                } header: {
+                    Text("Add an account")
+                } footer: {
+                    Text("Choose calendars for “\(engine.activeCalendarName)” after signing in. " +
+                        "Events refresh when a connected device opens MagnifiCal or requests an update.")
                 }
             }
         }
-        .tint(Theme.accent)
-        #if os(macOS)
-            .frame(width: 520, height: 530)
-        #endif
-            .task { await session.refresh() }
-            .sheet(item: $create) { edit in
-                ProviderEventEditor(engine: engine, edit: edit)
-            }
-            .alert(prompt?.title ?? "", isPresented: Binding(get: { prompt != nil }, set: {
-                if !$0 {
-                    prompt = nil
-                }
-            }),
-            presenting: prompt) { value in
-                Button(value.action, role: value.isDestructive ? .destructive : nil) {
-                    Task {
-                        switch value {
-                        case let .select(calendar): await session.select(calendar)
-                        case let .remove(id, _): await session.remove(calendarID: id)
-                        case let .signOut(account): await session.signOut(account)
-                        }
-                    }
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: { value in
-                Text(value.detail(cloud: engine.syncMonitor.cloudEnabled))
-            }
+        .formStyle(.grouped)
+        .disabled(session.isBusy)
     }
 
     private var disconnected: [ExternalCalendarSnapshot] {
@@ -213,7 +240,7 @@ public struct ProviderCalendarsView: View {
         let through = snapshot.to.addingTimeInterval(-1).formatted(date)
         return VStack(alignment: .leading, spacing: 3) {
             Text("Updated \(snapshot.receivedAt.formatted(date: .abbreviated, time: .shortened))")
-            Text("\(snapshot.events.count) events · \(from) – \(through)")
+            Text("\(snapshot.events.count) \(snapshot.events.count == 1 ? "event" : "events") · \(from) – \(through)")
         }
         .font(.caption)
         .foregroundStyle(.secondary)
@@ -268,7 +295,7 @@ public struct ProviderCalendarsView: View {
     }
 }
 
-private struct ConnectProviderView: View {
+struct ConnectProviderView: View {
     let provider: CalendarProvider
     let session: ProviderCalendarSession
     @Environment(\.dismiss) private var dismiss
@@ -281,25 +308,65 @@ private struct ConnectProviderView: View {
     }
 
     var body: some View {
+        #if os(macOS)
+            VStack(spacing: 0) {
+                connectionForm
+                Divider()
+                HStack {
+                    Text(provider.title).font(.headline)
+                    Spacer()
+                    Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                }
+                .padding(14)
+            }
+            .frame(width: 500, height: 520)
+        #else
+            connectionForm.navigationTitle(provider.title)
+        #endif
+    }
+
+    private var connectionForm: some View {
         Form {
             Section {
                 Text("Sign in using your browser. MagnifiCal requests permission to list calendars and add, edit or " +
                     "delete events. You choose which calendars to show after signing in.")
-                if provider.configuredClientID.isEmpty {
+            }
+            if provider.configuredClientID.isEmpty {
+                Section {
+                    Text(provider == .google ?
+                        "Use an iOS OAuth client for dev.magnifical.calendar with the Google Calendar API enabled." :
+                        "Use a Microsoft Entra public client with delegated Calendars.ReadWrite and User.Read access.")
+                        .font(.callout).fixedSize(horizontal: false, vertical: true)
                     TextField("Public client ID", text: $override)
                         .autocorrectionDisabled()
                     #if os(iOS)
                         .textInputAutocapitalization(.never)
                     #endif
-                    if let redirect = provider.redirectURI(clientID: clientID) {
-                        Text(redirect).font(.caption).textSelection(.enabled)
+                    let callback = provider.redirectURI(clientID: clientID)
+                    if let redirect = callback ??
+                        (provider == .microsoft ? "msauth.dev.magnifical.calendar://auth" : nil) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Registered redirect").font(.caption).foregroundStyle(.secondary)
+                            Text(redirect).font(.caption.monospaced()).textSelection(.enabled)
+                        }
                     }
-                }
-            } footer: {
-                if provider.configuredClientID.isEmpty {
-                    Text(provider == .google ?
-                        "This build needs a Google iOS OAuth client ID for dev.magnifical.calendar. Enable the Calendar API. Never enter a client secret." :
-                        "This build needs a Microsoft Entra application ID. Register the iOS redirect msauth.dev.magnifical.calendar://auth. Never enter a client secret.")
+                    if !clientID.isEmpty && callback == nil {
+                        Text(provider == .google ? "Use an ID ending in .apps.googleusercontent.com." :
+                            "Enter the application ID in UUID format.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    if let url = URL(string: provider == .google ?
+                        "https://developers.google.com/identity/sign-in/ios/start-integrating" :
+                        "https://learn.microsoft.com/en-us/entra/identity-platform/scenario-mobile-app-registration") {
+                        Link("App registration guide", destination: url)
+                    }
+                } header: {
+                    Text("Set up this build")
+                } footer: {
+                    Text(
+                        "Ask the developer for the public client ID. Never enter your password or a client secret here."
+                    )
+                    .fixedSize(horizontal: false, vertical: true)
                 }
             }
             Section {
@@ -328,6 +395,5 @@ private struct ConnectProviderView: View {
             }
         }
         .formStyle(.grouped)
-        .navigationTitle(provider.title)
     }
 }

@@ -80,6 +80,23 @@ public final class ProviderCalendarSession {
         scope != nil
     }
 
+    public var unavailableReason: String? {
+        guard !available else { return nil }
+        guard let engine, !CalendarEngine.isDemoMode else { return "Provider accounts are disabled in this session." }
+        switch engine.syncMonitor.account {
+        case .resolving:
+            return "Checking the iCloud account for this calendar. Accounts will appear when the check finishes."
+        case .signedOut:
+            return "Sign in to iCloud with the Apple Account used for this calendar, then reopen MagnifiCal."
+        case .differentAccount:
+            return "This calendar belongs to a different iCloud account. Switch back to its Apple Account to continue."
+        case .unavailable:
+            return "MagnifiCal couldn’t verify iCloud. Check your connection, then reopen the app."
+        case .connected, .localOnly:
+            return "Provider accounts are disabled in this isolated session."
+        }
+    }
+
     private var scope: String? {
         guard let engine, let identity = engine.cloudAccountScope else { return nil }
         if vault is ProviderKeychain, ProcessInfo.processInfo.environment["CC_DEMO_DATADIR"] != nil {

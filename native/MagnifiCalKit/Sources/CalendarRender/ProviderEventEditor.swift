@@ -30,59 +30,84 @@ public struct ProviderEventEditor: View {
     }
 
     public var body: some View {
-        NavigationStack {
-            Group {
-                if let binding = Binding($edit) {
-                    form(binding)
-                } else if let issue {
-                    ContentUnavailableView {
-                        Label("View only", systemImage: "calendar.badge.exclamationmark")
-                    } description: {
-                        Text(issue)
-                    } actions: {
-                        Button("Calendar accounts") { showAccounts = true }
-                            .buttonStyle(.bordered)
+        Group {
+            #if os(macOS)
+                VStack(spacing: 0) {
+                    content.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    Divider()
+                    HStack {
+                        Text(title).font(.headline)
+                        Spacer()
+                        cancelButton.keyboardShortcut(.cancelAction)
+                        saveButton.keyboardShortcut(.defaultAction)
                     }
-                } else {
-                    ProgressView("Checking access…")
+                    .padding(14)
                 }
-            }
-            .navigationTitle(boxID == nil ? "New event" : "Edit original")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(edit == nil ? "Done" : "Cancel") { dismiss() }.disabled(saving)
-                }
-                if let edit {
-                    ToolbarItem(placement: .confirmationAction) {
-                        if saving {
-                            ProgressView().controlSize(.small)
-                        } else {
-                            Button("Save") { save(edit) }
-                                .disabled(session.isBusy || edit.draft.validationMessage != nil || savedWarning != nil)
+                .frame(width: 475, height: 510)
+            #else
+                NavigationStack {
+                    content
+                        .navigationTitle(title)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) { cancelButton }
+                            ToolbarItem(placement: .confirmationAction) { saveButton }
                         }
-                    }
                 }
-            }
+            #endif
         }
         .tint(Theme.accent)
-        #if os(macOS)
-            .frame(width: 475, height: 480)
-        #endif
-            .interactiveDismissDisabled(saving)
-            .task { await load() }
-            .sheet(isPresented: $showAccounts, onDismiss: { Task { await load() } }) {
-                ProviderCalendarsView(engine: engine)
+        .interactiveDismissDisabled(saving)
+        .task { await load() }
+        .sheet(isPresented: $showAccounts, onDismiss: { Task { await load() } }) {
+            ProviderCalendarsView(engine: engine)
+        }
+        .alert("Delete this event?", isPresented: $confirmDeletion, presenting: edit) { edit in
+            Button("Delete", role: .destructive) { save(edit, deleting: true) }
+            Button("Cancel", role: .cancel) {}
+        } message: { edit in
+            Text("This deletes \(edit.draft.isOccurrence ? "only this occurrence" : "the original event") " +
+                "from “\(edit.calendar.title)” in \(edit.provider.title). This can’t be undone in MagnifiCal.")
+        }
+        .alert("Change saved", isPresented: Binding(get: { savedWarning != nil }, set: { _ in })) {
+            Button("Done") { dismiss() }
+        } message: { Text(savedWarning ?? "") }
+    }
+
+    private var title: String {
+        boxID == nil ? "New event" : (edit == nil ? "Calendar event" : "Edit original")
+    }
+
+    private var cancelButton: some View {
+        Button(edit == nil ? "Done" : "Cancel") { dismiss() }.disabled(saving)
+    }
+
+    @ViewBuilder private var saveButton: some View {
+        if let edit {
+            if saving {
+                ProgressView().controlSize(.small)
+            } else {
+                Button("Save") { save(edit) }
+                    .disabled(session.isBusy || edit.draft.validationMessage != nil || savedWarning != nil)
             }
-            .alert("Delete this event?", isPresented: $confirmDeletion, presenting: edit) { edit in
-                Button("Delete", role: .destructive) { save(edit, deleting: true) }
-                Button("Cancel", role: .cancel) {}
-            } message: { edit in
-                Text("This deletes \(edit.draft.isOccurrence ? "only this occurrence" : "the original event") " +
-                    "from “\(edit.calendar.title)” in \(edit.provider.title). This can’t be undone in MagnifiCal.")
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        if let binding = Binding($edit) {
+            form(binding)
+        } else if let issue {
+            Form {
+                Section {
+                    Label("View only", systemImage: "calendar.badge.exclamationmark").font(.headline)
+                    Text(session.unavailableReason ?? issue).fixedSize(horizontal: false, vertical: true)
+                    Button("Calendar accounts") { showAccounts = true }
+                        .buttonStyle(.bordered)
+                }
             }
-            .alert("Change saved", isPresented: Binding(get: { savedWarning != nil }, set: { _ in })) {
-                Button("Done") { dismiss() }
-            } message: { Text(savedWarning ?? "") }
+            .formStyle(.grouped)
+        } else {
+            ProgressView("Checking access…")
+        }
     }
 
     private func form(_ edit: Binding<ProviderEventEdit>) -> some View {

@@ -1,0 +1,25 @@
+# Provider integration validation
+
+See [account setup and repeatable checks](../../native/MagnifiCalKit/docs/provider-calendars.md) for public-client registrations, redirect URIs, device grants and the offline Mac screen fixture.
+
+Run the following from the private repository root.
+
+```sh
+MGC_PROVIDER_CAPTURE_DIR=/tmp/magnifical-provider-screens \
+    swift test --package-path native/MagnifiCalKit -j 2 --filter Provider
+```
+
+The suite uses synthetic responses and temporary stores. Provider credentials are never needed. Verify unsigned Mac and iOS builds separately with the project schemes in [the validation guide](validation.md).
+
+## Signed-device acceptance
+
+Use approved disposable accounts with empty test calendars. These checks involve live grants and writes and require explicit permission. Keep production iCloud and personal calendars out of testing.
+
+1. Connect each provider on Mac. Cancel once and deny calendar access once. Verify the correct error and that a prior connection still works. Complete consent with the intended account and verify that no display copy appears until selecting **Show**.
+2. Select one read-only calendar and one writable calendar. Check titles, display count and coverage. Open on an iPhone and iPad using the same iCloud account, with no provider configured. Verify the same occurrences and visible last update. Calendar edits there require local sign-in.
+3. Create a timed event crossing a UTC boundary and an all-day event covering the spring DST change. Verify actual local times and inclusive last days in both provider web UIs. Edit only the title. The meeting body and unrelated fields should remain untouched.
+4. Move one instance of a recurring event. Verify siblings and exceptions separately. Delete another occurrence and confirm that the recurring master remains. Meetings with guests and special event types should remain view-only.
+5. Change the original from another client while an edit is open. Attempt Save in MagnifiCal. Verify the conflict notice and that the newer copy survives. Revoke permission during editing and verify that no unauthorized write is submitted.
+6. Disconnect the network during a paged refresh. The prior complete display remains. Restore connectivity, refresh, relaunch, and verify the Keychain grant and selected calendar survive. Reconnect as a different account and verify replacement is blocked.
+7. Sign out of the provider on Mac. Display copies remain visible on all devices. Explicitly remove the display copy, check the removal propagates and verify that another authorized device does not resurrect it by refreshing. Confirm that deliberate re-selection works after a complete fetch.
+8. Switch MagnifiCal calendars and Apple Accounts while a refresh is active. The old response and grant must stay isolated. Check the signed-out, resolving and wrong-account messages and restore the original account.

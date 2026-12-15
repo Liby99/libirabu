@@ -219,4 +219,21 @@ final class ProviderSessionTests: XCTestCase {
         XCTAssertEqual(session.problems[source.id], ProviderFailure.busy.errorDescription)
         XCTAssertEqual(engine.externalSnapshots.first?.events.count, 1)
     }
+
+    func testAccountStateExplanationsAndDemoModeBlockAllLiveAccess() async throws {
+        let engine = makeEngine()
+        let fixture = try ProviderFixture([])
+        let session = ProviderCalendarSession(engine: engine, vault: MemoryProviderVault(), transport: fixture)
+        XCTAssertNil(session.unavailableReason)
+        for state in [CalendarAccount.signedOut, .unavailable, .resolving, .differentAccount] {
+            engine.syncMonitor.account = state
+            XCTAssertFalse(session.available)
+            XCTAssertFalse(try XCTUnwrap(session.unavailableReason).isEmpty)
+            await session.refresh()
+        }
+        engine.syncMonitor.account = .localOnly
+        XCTAssertFalse(engine.providerCalendars.available, "Temporary data must never use the real vault")
+        let calls = await fixture.calls
+        XCTAssertTrue(calls.isEmpty)
+    }
 }
