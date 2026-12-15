@@ -785,6 +785,9 @@ public final class CalendarEngine {
         return g
     }
 
+    /// The visible day on a narrow strip outlives its pixel offset when all 31 days fit.
+    var touchColumns = TouchColumnAnchors()
+
     /// Per-quarter horizontal scroll offsets for the year view (phone overflow; zeros on
     /// desktop). Mirrors the phone's per-quarter ScrollView drivers, like scrollY mirrors
     /// the vertical one.
