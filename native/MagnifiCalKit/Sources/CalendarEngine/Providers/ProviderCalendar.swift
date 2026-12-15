@@ -75,12 +75,15 @@ struct ProviderWindow: Sendable {
     }
 
     func snapshot(provider: CalendarProvider, receivedAt: Date) -> ExternalCalendarSnapshot {
-        ExternalCalendarSnapshot(provider: provider.snapshotProvider, accountID: calendar.accountID,
-                                 calendarID: calendar.id, title: calendar.title, receivedAt: receivedAt,
-                                 from: range.lowerBound, to: range.upperBound,
-                                 events: events.values.map(\.row).sorted {
-                                     $0.start != $1.start ? $0.start < $1.start : $0.id < $1.id
-                                 })
+        // A provider can repeat its raw calendar ID as the default title.
+        let repeatsID = calendar.title.caseInsensitiveCompare(calendar.sourceID) == .orderedSame
+        let title = repeatsID ? provider.title : calendar.title
+        return ExternalCalendarSnapshot(provider: provider.snapshotProvider, accountID: calendar.accountID,
+                                        calendarID: calendar.id, title: title, receivedAt: receivedAt,
+                                        from: range.lowerBound, to: range.upperBound,
+                                        events: events.values.map(\.row).sorted {
+                                            $0.start != $1.start ? $0.start < $1.start : $0.id < $1.id
+                                        })
     }
 }
 

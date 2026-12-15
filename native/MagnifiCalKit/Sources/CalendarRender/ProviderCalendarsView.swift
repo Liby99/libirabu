@@ -219,9 +219,7 @@ public struct ProviderCalendarsView: View {
                 Button("Reconnect") {
                     Task {
                         await session.connect(account.provider, clientID: "", replacing: account) { url, scheme in
-                            try await browser.authenticate(using: url, callback: .customScheme(scheme),
-                                                           preferredBrowserSession: .ephemeral,
-                                                           additionalHeaderFields: [:])
+                            try await browser.authorizeCalendar(url, scheme: scheme)
                         }
                     }
                 }
@@ -394,9 +392,7 @@ struct ConnectProviderView: View {
                 Button {
                     Task {
                         let connected = await session.connect(provider, clientID: clientID) { url, scheme in
-                            try await browser.authenticate(using: url, callback: .customScheme(scheme),
-                                                           preferredBrowserSession: .ephemeral,
-                                                           additionalHeaderFields: [:])
+                            try await browser.authorizeCalendar(url, scheme: scheme)
                         }
                         if connected {
                             dismiss()
@@ -417,6 +413,17 @@ struct ConnectProviderView: View {
             if old != nil {
                 dismiss()
             }
+        }
+    }
+}
+
+private extension WebAuthenticationSession {
+    func authorizeCalendar(_ url: URL, scheme: String) async throws -> URL {
+        do {
+            return try await authenticate(using: url, callback: .customScheme(scheme),
+                                          preferredBrowserSession: .ephemeral, additionalHeaderFields: [:])
+        } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
+            throw CancellationError()
         }
     }
 }

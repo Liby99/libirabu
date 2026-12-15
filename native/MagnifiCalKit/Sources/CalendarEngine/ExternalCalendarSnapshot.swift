@@ -20,7 +20,9 @@ public struct ExternalCalendarSnapshot: Identifiable, Codable, Equatable, Sendab
         public let allDay: Bool
         public let location: String?
         public let color: String
-        public var boxID: String { "external-" + id }
+        public var boxID: String {
+            "external-" + id
+        }
 
         public init(id: String, title: String, start: Date, end: Date, allDay: Bool = false,
                     location: String? = nil, color: String = "blue") {
@@ -44,7 +46,9 @@ public struct ExternalCalendarSnapshot: Identifiable, Codable, Equatable, Sendab
     public let from: Date
     public let to: Date
     public let events: [Event]
-    public var id: String { calendarID }
+    public var id: String {
+        calendarID
+    }
 
     public init(provider: Provider, accountID: String, calendarID: String, title: String,
                 receivedAt: Date, from: Date, to: Date, events: [Event]) {
@@ -85,7 +89,9 @@ public struct ExternalCalendarSnapshot: Identifiable, Codable, Equatable, Sendab
 public extension CalendarEngine {
     /// Complete display copies for the active calendar, including disconnected
     /// accounts. These do not grant permission to write to the provider.
-    var externalSnapshots: [ExternalCalendarSnapshot] { syncMonitor.externalSnapshots }
+    var externalSnapshots: [ExternalCalendarSnapshot] {
+        syncMonitor.externalSnapshots
+    }
 
     func externalCalendarRemoved(at id: String) -> Date? {
         syncMonitor.removedExternalCalendars[id]

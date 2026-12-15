@@ -65,6 +65,11 @@ struct ProviderClient: Sendable {
 
     func request(_ url: URL, method: String = "GET", body: Object? = nil,
                  version: String? = nil) async throws -> Object {
+        // Recheck the destination at the exact boundary where we attach the bearer.
+        let service = provider == .google ? "www.googleapis.com" : "graph.microsoft.com"
+        let authorized = provider == .google && url.host == "openidconnect.googleapis.com" && url.path == "/v1/userinfo"
+        guard url.scheme == "https", url.port == nil, url.user == nil, url.password == nil, url.fragment == nil,
+              url.host == service || authorized else { throw ProviderFailure.invalidResponse }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 35)
         request.httpMethod = method
         request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")

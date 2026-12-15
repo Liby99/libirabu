@@ -443,3 +443,60 @@ extension ProviderSessionTests {
         XCTAssertEqual(calls[13].value(forHTTPHeaderField: "If-Match"), "W/\"revision-2\"")
     }
 }
+
+extension ProviderSessionTests {
+    func testPickerKeepsNewGrantWhenTheFirstCalendarListFails() async throws {
+        let engine = makeEngine()
+        let fixture = try ProviderFixture([(200, token), (200, profile), (503, [:]), list])
+        let session = ProviderCalendarSession(engine: engine, vault: MemoryProviderVault(), transport: fixture)
+        let success = await connect(session)
+        XCTAssertTrue(success)
+        let account = try XCTUnwrap(session.accounts.first)
+        XCTAssertEqual(session.problems[account.id], ProviderFailure.busy.errorDescription)
+        await session.refresh()
+        XCTAssertNil(session.problems[account.id])
+        XCTAssertEqual(session.accounts.first?.calendars.first?.title, "Library")
+    }
+
+    func testCancelledBrowserAndFailedBrowserHaveDifferentRecoveryMessages() async throws {
+        let engine = makeEngine()
+        let fixture = try ProviderFixture([])
+        let session = ProviderCalendarSession(engine: engine, vault: MemoryProviderVault(), transport: fixture)
+        let id = CalendarProvider.google.fixtureRegistration.clientID
+        await session.connect(.google, clientID: id) { _, _ in throw CancellationError() }
+        XCTAssertEqual(session.message, ProviderFailure.cancelled.errorDescription)
+        await session.connect(.google, clientID: id) { _, _ in throw URLError(.badURL) }
+        XCTAssertEqual(session.message, ProviderFailure.callback.errorDescription)
+        let calls = await fixture.calls
+        XCTAssertTrue(calls.isEmpty)
+    }
+
+    func testBearerNeverCrossesProvidersAndDefaultNamesCannotExposeRawIDs() async throws {
+        let fixture = try ProviderFixture([])
+        for provider in CalendarProvider.allCases {
+            let client = fixture.client(provider)
+            let other = provider == .google ? CalendarProvider.microsoft : .google
+            do {
+                _ = try await client.request(other.fixtureRegistration.identityEndpoint)
+                XCTFail("Bearer left its provider")
+            } catch { XCTAssertEqual(error as? ProviderFailure, .invalidResponse) }
+            let raw = "sensitive-id@example.invalid"
+            let source = ProviderCalendar(
+                accountID: "opaque",
+                sourceID: raw,
+                title: raw,
+                canEdit: true,
+                isDefault: true
+            )
+            let window = ProviderWindow(
+                calendar: source,
+                range: Date() ..< Date.distantFuture,
+                events: [:],
+                cursor: nil
+            )
+            XCTAssertEqual(window.snapshot(provider: provider, receivedAt: Date()).title, provider.title)
+        }
+        let calls = await fixture.calls
+        XCTAssertTrue(calls.isEmpty)
+    }
+}
