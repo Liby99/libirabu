@@ -10,6 +10,17 @@ Use an isolated development store, disposable accounts and synthetic calendars. 
 - Mac — desktop and laptop windows on 60 Hz and ProMotion screens. Exercise full-screen and minimum window sizes. Verify appearance in light and dark modes.
 - On each surface, create an event, move it, change notes and a task, jump by date, return to today, delete and undo. Change the calendar while observing sync status. Reopen the app and verify durable content. Test recurrence exceptions, all-day events and deadlines across midnight, year boundaries and daylight-saving changes.
 
+## Preview launch and incremental signing
+
+Run these checks in a disposable worktree when changing [the preview launcher](../../native/scripts/preview-mac.sh), [the revision script](../../native/MagnifiCalApp/scripts/debug-revision.sh) or the Xcode build phases. Keep the app closed during the checks.
+
+1. From the worktree root run `native/scripts/preview-mac.sh --build-only`. The command verifies the signature and prints the revision and the exact app path. Compare the revision with `git rev-parse --short=9 HEAD`.
+2. Add a temporary untracked file under `native/MagnifiCalApp`, outside the source directories. Rebuild in the same cache and check that **edits** appears. Move the file out and rebuild. Check that **edits** disappears. Repeat with a change to documentation alone committed on the branch. The revision must advance even when the executable code is unchanged.
+3. Verify every build with `codesign --verify --deep --strict "$app"`, where `app` is the path reported by the script. A repeat with no changes should preserve the modification date of `Contents/Resources/MagnifiCalBuild.txt`. If a signed build fails verification, fix the build phase and rebuild from source.
+4. Repeat the clean and edited checks on a signed iOS simulator build. Its stamp is at the app root. Check that neither Release product contains a stamp. A source archive without Git should report **Local build** in Debug.
+
+The Mac and iOS targets declare the stamp as an output in [project.yml](../../native/MagnifiCalApp/project.yml). Keep this dependency when regenerating the project. Otherwise a new revision can invalidate the signature on a previously valid bundle.
+
 ## Smoothness is part of correctness
 
 Use optimized builds and compare the same scenes, size, workload and refresh settings. Repeat at least three times on cool hardware, reporting all runs. Time year and quarter scrolls, month/week/day swipes, pinch and release through all levels, a mid-gesture interruption, opening and closing the inspector, editing notes, resizing and applying a large incoming change. Use sparse, typical, event-dense and task-dense data. Separate the first interaction from warm repeats.
