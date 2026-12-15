@@ -75,6 +75,7 @@ each release.
 - Calendar events without editing access show Check access on Mac, iPhone and iPad.
 - Checking a task on a busy dashboard now updates only the affected notes and projects.
 - Open MagnifiCal Preview directly from Finder or use `scripts/preview-mac.sh --open`. The preview keeps its own preferences and always starts with a fresh sample calendar.
+- Toggling a task in a large dashboard updates the affected note and project rows immediately, with less work on the main thread.
 
 ## [0.6.0] — 2026-10-15
 
