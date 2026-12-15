@@ -59,11 +59,28 @@ To test this without touching an iCloud account, run `swift test --package-path 
 
 ## Custom invitations
 
-Compose an editable subject and message with recipients and a preview. Support an independent sending account so delivery does not require either calendar provider. The sending identity must match the organizer or an authorized delegate. Confirm before sending. Avoid duplicate invitations when an external provider is already notifying attendees.
+**Invite guests → Compose** prepares one Apple Mail draft. The **To** field accepts comma-separated email addresses and `Name <email>` entries. It passes validated addresses to Mail and uses names for a greeting when every guest has one. No address book, provider login, link service or submission credentials are required. Keep the direct submission flow under **Updates and outgoing mail** and **Review**.
+
+A blank **From** field on a new meeting produces a plain, importable VEVENT. It omits METHOD, ORGANIZER and ATTENDEE. With an organizer address, the attachment uses the exact bytes of the reviewed scheduling request, including the UID, sequence and attendees. Updates and cancellations require an organizer. Both paths use the selected local occurrence and exclude calendar notes and files. Never synthesize an organizer address from an unrelated account. The user must choose the matching From address in Mail. A handoff to Mail or a file export does not write an SMTP receipt or advance a revision.
+
+On macOS, pass the readable body followed by an isolated local `invite.ics` file URL to `NSSharingService(named: .composeEmail)`. The folder is private and unique per draft. Check availability for both items together and retain the file through the callback. Report failure without silently dropping the file. On iOS and iPadOS, use `MFMailComposeViewController` and supply `text/calendar` data before presentation. If Mail is unavailable the fields stay in place and Review offers the calendar file. The user can edit the text in Mail but those changes cannot update the attachment.
+
+### Direct delivery and replies
+
+For direct submission, the sending identity must match the organizer or an authorized delegate. Confirm before sending. Avoid duplicate invitations when an external provider is already notifying attendees.
 
 Use one standards-based calendar request for heterogeneous recipients. Provide a readable text part and a matching text/calendar MIME part with a usable .ics filename. Use a stable UID, an increasing SEQUENCE for updates, DTSTAMP, organizer, attendee RSVP parameters, start/end and escaped UTF-8 text. Preserve UTC instants and exclusive all-day ends. Support REQUEST for new/updated events, CANCEL for removal and REPLY for participation. A recipient's client and account settings determine whether the event is automatically added.
 
 Test long Unicode lines, CRLF injection, duplicate recipients, date changes, cancellation and delivery errors. Verify actual Accept, Tentative, Decline, update and cancellation in Apple Mail/Calendar, Gmail/Google Calendar, Outlook/Microsoft 365 and an independent client using controlled mailboxes. No live test mail without permission. Standards are [iCalendar](https://www.rfc-editor.org/rfc/rfc5545), [iTIP](https://www.rfc-editor.org/rfc/rfc5546), [iMIP](https://www.rfc-editor.org/rfc/rfc6047) and [Internet Message Format](https://www.rfc-editor.org/rfc/rfc5322).
+
+### Apple Mail draft validation
+
+At `022941712`, a synthetic macOS 27.3 run filled the actual SwiftUI sheet offscreen and invoked its default action twice, once per mode. Each run handed exactly one editable draft to a test closure. With `Alex <alex@example.invalid>`, Studio on December 15, 2026 at noon Eastern, Room 2 and `Bring your notebook.`, the copy was 388 bytes and the request was 560 bytes. The system mail service accepted both pairs in `canPerform(withItems:)`. A separate Python iCalendar parser confirmed both start and end instants, location, title and description, with organizer, Alex’s name and RSVP only in the request. Neither wrote a delivery receipt. No personal mail window or inbox was used.
+
+- [Mac calendar copy](invitation-validation/mac-copy.png) · [Mac RSVP request](invitation-validation/mac-request.png) · [Two-minute check in Apple Mail](TRY-IT.md#five-minutes-on-mac)
+- A test service checked the message followed by the exact calendar bytes, including delayed reads, refusal, cancellation and cleanup. The independent matrix also verified two organizer-free attachments, eight email/calendar pairs and twelve synthetic replies.
+- The iPhone 17 Pro and both 11- and 13-inch iPad Pro simulators passed the unavailable path and both exports on 26.5. Run `MobileUITests/CalendarFlowTests/testInvitationWithMailUnavailable` and `MobileUITests/CalendarFlowTests/testInvitationReviewAndExport`. Check the proposed filenames and dismiss both Files sheets without saving. On the 13-inch iPad, Files starts below the covered sheet. The test now ignores the underlying Cancel button. The final six runs passed without the previous export type warning.
+- Pending validation covers attachment presentation in a configured Mail app and how the receiving calendar handles an incoming request. Never infer delivery from a successful draft or preflight.
 
 ## Compare devices
 
