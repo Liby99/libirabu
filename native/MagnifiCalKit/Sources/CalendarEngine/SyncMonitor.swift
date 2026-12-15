@@ -37,6 +37,7 @@ import Observation
     var registryStorageError = false
     public internal(set) var listChangeFailed = false
     public internal(set) var listDownloadBlocked = false
+    public internal(set) var recoveryRevision = 0
 
     public func dismissListChangeFailure() {
         listChangeFailed = false
