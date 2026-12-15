@@ -46,6 +46,16 @@ struct CalendarPhoneApp: App {
         // (the year view's own flip is disabled in PhoneYearDriver by never arming its
         // overscroll gesture).
         let e = CalendarEngine()
+        #if DEBUG && targetEnvironment(simulator)
+            if CalendarEngine.isDemoMode, ProcessInfo.processInfo.environment["CC_BENCH_PAYLOAD"] == "recovery" {
+                guard let old = e.createCalendar(named: "Field work") else { fatalError("Could not stage test calendar") }
+                e.beginSyncTracking()
+                e.onLocalChange = { _, _ in }
+                _ = e.createTimedEvent(year: e.year, month: 4, day: 6, startHour: 9, endHour: 10,
+                                       title: "Harbor check", color: "blue")
+                precondition(e.applyRemoteCalendars(upserts: [], deletes: [old]))
+            }
+        #endif
         e.monthYearFlipEnabled = false
         e.weekMonthFlipEnabled = false // week window rubber-bands at month edges, no silent month change
         e.dayMonthFlipEnabled = false // day paging rubber-bands at day 1 / last day, same policy
@@ -68,6 +78,10 @@ struct CalendarPhoneApp: App {
         do {
             #if DEBUG && targetEnvironment(simulator)
                 if spec == "resume-test-store" { return }
+                if spec == "recovery" {
+                    try BenchStaging.stageSynthetic("empty", into: dir)
+                    return
+                }
                 if spec == "display-copies" {
                     let url = docs.appendingPathComponent("bench-payloads/provider-transfer.json")
                     let packet = FileManager.default.fileExists(atPath: url.path) ? try Data(contentsOf: url) : nil

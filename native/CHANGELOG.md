@@ -31,6 +31,7 @@ each release.
 - Choose Refresh by year for a connected Google or Outlook calendar to preview and load earlier or later events. Your saved copy stays visible until every page arrives.
 - See the Git revision of a development build in Account on Mac or Calendars and sync on iPhone and iPad. Try a fresh sample calendar with the Mac preview script.
 - MagnifiCal on Apple Watch opens on a dark daily timeline. Turn the Digital Crown to zoom between year, month, week and day, and swipe to move through the calendar received from your iPhone.
+- If a calendar is removed elsewhere while this device has pending edits, find its saved copy in Account on Mac or Calendars and sync on mobile. Restore under a new name or discard the local copy.
 
 ### Fixed
 - A tap on a dashboard task can be undone. If a synced edit moves a different task into its place, the dashboard refreshes without checking the wrong line.

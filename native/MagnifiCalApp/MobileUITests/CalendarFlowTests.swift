@@ -79,6 +79,34 @@
             XCTAssertTrue(app.buttons["new-event"].waitForExistence(timeout: 5))
         }
 
+        func testRestoreAfterRemoteRemovalRequiresConfirmationAndSurvivesRestart() {
+            func relaunch(_ payload: String) {
+                app.terminate()
+                app.launchEnvironment["CC_BENCH_PAYLOAD"] = payload
+                app.launch()
+                XCTAssertTrue(app.buttons["calendar-more"].waitForExistence(timeout: 12))
+            }
+            relaunch("recovery")
+            tap("calendar-more")
+            tap("Calendars and sync")
+            XCTAssertTrue(app.staticTexts["Field work"].waitForExistence(timeout: 5))
+            for button in ["restore-calendar", "discard-recovery"] {
+                XCTAssertGreaterThanOrEqual(app.buttons[button].frame.height, 44)
+            }
+            capture("Unsent calendar retained on this device")
+            tap("discard-recovery")
+            tap("Cancel")
+            tap("restore-calendar")
+            tap("Restore as new")
+            XCTAssertTrue(app.buttons["restore-calendar"].waitForNonExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts["1 local item"].firstMatch.waitForExistence(timeout: 5))
+            XCTAssertFalse(app.staticTexts["Awaiting upload"].exists)
+            capture("New calendar restored")
+            relaunch("resume-test-store")
+            find("Harbor check")
+            XCTAssertTrue(app.staticTexts["Harbor check"].firstMatch.waitForExistence(timeout: 5))
+        }
+
         func testProviderAccountsStayDisabledInDemo() {
             tap("calendar-more")
             tap("Calendars and sync")
