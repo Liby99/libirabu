@@ -47,6 +47,18 @@ final class PhoneBenchTests: XCTestCase {
 
     // ── writeResults ───────────────────────────────────────────────────────────────────────
 
+    func testDeviceModelSurvivesReportEncodingWithAndWithoutSimulatorMetadata() throws {
+        let simulator = "iPad16,6"
+        let device = BenchMotion.mobileDevice(nil)
+        XCTAssertFalse(device.isEmpty)
+        XCTAssertEqual(BenchMotion.mobileDevice(""), device)
+        for model in [simulator, nil] {
+            let data = try JSONSerialization.data(withJSONObject: ["device": BenchMotion.mobileDevice(model)])
+            let decoded = try JSONDecoder().decode([String: String].self, from: data)
+            XCTAssertEqual(decoded["device"], model ?? device)
+        }
+    }
+
     func testWriteResultsProducesFilesAndPhoneKeys() throws {
         let runner = PhoneBenchRunner()
         runner.outputDir = tempDir()
@@ -73,6 +85,8 @@ final class PhoneBenchTests: XCTestCase {
             with: Data(contentsOf: runner.outputDir.appendingPathComponent("bench.json"))
         ) as? [String: Any]
         XCTAssertEqual(json?["hitches_over_33ms"] as? Int, 1)
+        let setup = try XCTUnwrap(json?["setup"] as? [String: Any])
+        XCTAssertFalse(try XCTUnwrap(setup["device"] as? String).isEmpty)
         let report = try XCTUnwrap(json?["motion"] as? [String: Any])
         XCTAssertEqual(report["max_ms"] as? Double, 50)
         let log = try String(contentsOf: runner.outputDir.appendingPathComponent("results.log"), encoding: .utf8)
