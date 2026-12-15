@@ -30,6 +30,8 @@ each release.
 - Choose Refresh by year for a connected Google or Outlook calendar to preview and load earlier or later events. Your saved copy stays visible until every page arrives.
 
 ### Fixed
+- Google and Outlook refreshes handle moved or cancelled recurring events and recover from expired sync tokens. An event that changed while you were editing is protected from stale updates.
+- Events that fall between repeated midnights during historical time zone changes now appear in the right day.
 - A missing or damaged iCloud display copy is retried without clearing the last verified events. The last successful fetch date stays put while the copy is missing.
 - If the calendar list can’t be read, MagnifiCal keeps your selection and retries after repair. Attachment cleanup waits until it can check every calendar.
 - An unreadable calendar stays intact. If a save fails, MagnifiCal keeps your edits in memory, pauses uploads and lets you retry before switching calendars.
@@ -56,6 +58,7 @@ each release.
 - Returning to the app on iPhone or iPad no longer scans every calendar or writes a diagnostic report to Files.
 - On iPad, open the dashboard alongside your calendar when there is room. Rotation and window resizing preserve your date, time and zoom level.
 - Refreshing large Google, Outlook and subscription calendar copies takes less time, including meetings that span midnight.
+- On iPhone and iPad, dashboard headings, tabs and date controls now follow your text size. Year, month and week are easier to tap, and note actions stack in narrow windows.
 - Swiping and pinching on busy calendars reuse month layouts and time zone labels, reducing repeated work during motion.
 - The mobile app supports higher refresh rates on ProMotion iPhones and reports its actual version and build in Settings.
 - Phone and iPad benchmark scenes now generate synthetic data locally, keeping private calendar fixtures out of app bundles and making the simulator build reproducible from public source.
