@@ -12,11 +12,11 @@ public struct TouchLayout: Sendable, Hashable {
         self.safeBottom = max(0, safeBottom)
     }
 
-    /// A 340 pt dashboard must leave at least 480 pt for the calendar and controls.
+    /// A 380 pt dashboard must leave at least 440 pt for the calendar and controls.
     /// Use the available width after leading/trailing system insets, never the device model.
     public static func dashboardWidth(available: CGFloat, compactHeight: Bool) -> CGFloat? {
         guard !compactHeight, available >= 820 else { return nil }
-        return clamp((available * 0.32).rounded(), 340, 420)
+        return clamp((available * 0.32).rounded(), 380, 420)
     }
 }
 

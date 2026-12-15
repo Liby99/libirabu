@@ -45,8 +45,8 @@ final class TouchViewportTests: XCTestCase {
                 XCTAssertNil(TouchLayout.dashboardWidth(available: width, compactHeight: false))
             } else {
                 let dock = try XCTUnwrap(TouchLayout.dashboardWidth(available: width, compactHeight: false))
-                XCTAssertGreaterThanOrEqual(width - dock, 480)
-                XCTAssertTrue((340 ... 420).contains(dock))
+                XCTAssertGreaterThanOrEqual(width - dock, 440)
+                XCTAssertTrue((380 ... 420).contains(dock))
             }
             XCTAssertNil(TouchLayout.dashboardWidth(available: width, compactHeight: true))
         }

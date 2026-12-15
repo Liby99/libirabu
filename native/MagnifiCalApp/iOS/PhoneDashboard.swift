@@ -38,20 +38,19 @@ struct PhoneDashboardDrawer: View {
         let _ = engine.chrome.dailyDom // day paging re-keys the day scope
         let (scope, key, headline) = Self.scopeKey(engine)
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 3) {
-                    // The Canvas header's eyebrow + headline (drawPanelChrome's type), as text.
-                    Text(scope == "day" ? "DAILY DASHBOARD"
-                        : scope == "week" ? "WEEKLY DASHBOARD" : "MONTHLY DASHBOARD")
-                        .font(.system(size: 10))
-                        .kerning(1.5)
-                        .foregroundStyle(theme.textMuted)
-                    Text(headline)
-                        .font(.system(size: 19, weight: .semibold))
-                        .foregroundStyle(theme.text)
+            // Preserve every tab label in a narrow sheet or dock. An unusually long
+            // headline can take the full row and move the tabs below it.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: 0) {
+                    dashboardTitle(scope, headline)
+                        .fixedSize(horizontal: true, vertical: false)
+                    Spacer(minLength: 8)
+                    PhoneDashTabs(tab: $tab, theme: theme).fixedSize()
                 }
-                Spacer()
-                PhoneDashTabs(tab: $tab, theme: theme)
+                VStack(alignment: .leading, spacing: 4) {
+                    dashboardTitle(scope, headline)
+                    PhoneDashTabs(tab: $tab, theme: theme).fixedSize()
+                }
             }
             .padding(.horizontal, 18)
             .padding(.top, 18)
@@ -71,6 +70,20 @@ struct PhoneDashboardDrawer: View {
             nav.activePanel = scope + "|" + key
         }
         .onAppear { nav.activePanel = scope + "|" + key }
+    }
+
+    private func dashboardTitle(_ scope: String, _ headline: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(scope == "day" ? "DAILY DASHBOARD"
+                : scope == "week" ? "WEEKLY DASHBOARD" : "MONTHLY DASHBOARD")
+                .font(.system(size: 10))
+                .kerning(1.5)
+                .foregroundStyle(theme.textMuted)
+            Text(headline)
+                .accessibilityIdentifier("dashboard.title")
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundStyle(theme.text)
+        }
     }
 
     /// (scope, key, headline) for the current view — the same derivations the Mac's
@@ -127,6 +140,7 @@ private struct PhoneDashTabs: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(tab == t ? .isSelected : [])
     }
 }
 

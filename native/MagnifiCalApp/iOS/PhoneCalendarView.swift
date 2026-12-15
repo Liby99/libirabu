@@ -19,6 +19,10 @@ import SwiftUI
 struct PhoneCalendarView: View {
     let engine: CalendarEngine
     let bench: PhoneBenchRunner
+    let touch: TouchLayout
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @State private var canvasViewport: Viewport?
+    @State private var dockWidth: CGFloat?
     @Environment(\.colorScheme) private var scheme
     @AppStorage("cc.fpsHUD") private var hudPref = false // same key as the Mac's Developer toggle
     @State private var sheetItem: SheetItem?
@@ -44,38 +48,106 @@ struct PhoneCalendarView: View {
 
     var body: some View {
         let theme = Theme(dark: scheme == .dark)
+        let compact = verticalSizeClass == .compact
+        HStack(spacing: 0) {
+            calendarPane(theme: theme)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("calendar.viewport")
+            if showDash, let dockWidth {
+                dashboard(theme: theme, docked: true)
+                    .frame(width: dockWidth)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("dashboard.dock")
+                    .background(.regularMaterial)
+                    .overlay(alignment: .leading) { Divider() }
+            }
+        }
+        .onGeometryChange(for: CGFloat?.self) { proxy in
+            TouchLayout.dashboardWidth(available: proxy.size.width, compactHeight: compact)
+        } action: { width in
+            dockWidth = width
+        }
+        .background(theme.bg.ignoresSafeArea())
+        .sheet(item: $sheetItem, onDismiss: {
+            engine.select(nil)
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
+                canvasLift = 0
+            }
+        }) { item in
+            PhoneEventSheet(engine: engine, boxId: item.id, theme: theme)
+        }
+        .sheet(isPresented: dashboardSheet, onDismiss: {
+            guard let nav = pendingNav else { return }
+            pendingNav = nil
+            navigateDashboard(nav)
+        }) {
+            dashboard(theme: theme, docked: false)
+                .presentationDetents([.medium, .large])
+                .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showAI) {
+            VStack(spacing: 10) {
+                Image(systemName: "sparkles")
+                    .font(.title)
+                    .foregroundStyle(.tint)
+                Text("The assistant is coming to iPhone.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            .presentationDetents([.fraction(0.25)])
+            .presentationDragIndicator(.visible)
+        }
+    }
+
+    /// The editor, tab and navigation state live above the presentation change. A sheet
+    /// dismissal caused by widening the window must leave the newly docked panel open.
+    private var dashboardSheet: Binding<Bool> {
+        Binding(get: { showDash && dockWidth == nil },
+                set: { if dockWidth == nil { showDash = $0 } })
+    }
+
+    private func dashboard(theme: Theme, docked: Bool) -> some View {
+        func activate(_ nav: PendingNav) {
+            if docked {
+                navigateDashboard(nav)
+            } else {
+                pendingNav = nav
+                showDash = false
+            }
+        }
+        return PhoneDashboardDrawer(engine: engine, theme: theme, tab: $dashTab,
+                                    onReveal: { activate(.reveal($0)) },
+                                    onJumpNote: { activate(.note($0)) })
+    }
+
+    private func navigateDashboard(_ nav: PendingNav) {
+        switch nav {
+        case let .reveal(id): engine.revealAndSelect(id: id)
+        case let .note(key): jumpToNoteHome(key)
+        }
+    }
+
+    private func calendarPane(theme: Theme) -> some View {
         ZStack(alignment: .bottom) {
             GeometryReader { geo in
-                let vp = Viewport(w: geo.size.width - Layout.padLeft - Layout.padRight, h: geo.size.height)
-                // Reading `awake` here re-evaluates the body the instant the engine wakes (any
-                // navigation/animation), and drops to a single static frame when idle — same
-                // idle-CPU pattern as the Mac's calendarSurface.
-                let awake = engine.renderClock.awake
-                ZStack {
-                    PhoneDriverLayer(engine: engine, vp: vp, frozen: pinchActive)
-                    TimelineView(.animation(paused: !awake)) { tl in
-                        // One evaluation = one rendered frame — the bench/HUD frame feed
-                        // (cheap no-op unless a scene records or the HUD is on).
-                        let _ = bench.benchTick(tl.date)
-                        calendarScene(engine.sceneInput(at: tl.date, viewport: vp), vp: vp, theme: theme)
-                    }
-                    .allowsHitTesting(false) // presentational; touch goes to the drivers below
-                }
-                // Sheet-reveal lift: the canvas (drivers included, so touch stays aligned)
-                // slides up to put the selected event in the sheet-free top region.
-                .offset(y: -canvasLift)
-                .simultaneousGesture(taps)
-                .simultaneousGesture(pinch)
-                // Fires on fingers-up AND system cancellation (the @GestureState reset covers
-                // both) — close the engine's pinch so z always gets its settle-to-level tween.
-                .onChange(of: pinchActive) { _, active in
-                    if !active, pinchPrev != nil {
-                        pinchPrev = nil
-                        engine.onMagnify(delta: 0, at: .zero, began: false, ended: true)
+                let target = Viewport(w: geo.size.width - Layout.padLeft - Layout.padRight,
+                                      h: geo.size.height, touch: touch)
+                Group {
+                    if let vp = canvasViewport {
+                        surface(vp: vp, theme: theme)
+                    } else {
+                        Color.clear
                     }
                 }
-                .onAppear {
-                    engine.setViewport(geo.size)
+                .onChange(of: target, initial: true) { _, vp in
+                    guard vp.w > Layout.labelW, vp.h > 1, vp != canvasViewport else { return }
+                    // Restore scroll anchors before mounting the new drivers. Keep the same
+                    // calendar and editor throughout rotation or a Stage Manager resize.
+                    let initial = canvasViewport == nil
+                    engine.setTouchViewport(vp)
+                    canvasViewport = vp
+                    guard initial else { return }
                     // Land on today: month row vertically centered, today's day column
                     // horizontally centered in its quarter (goToCurrent seeds yearQX).
                     engine.goToCurrent("year")
@@ -97,13 +169,17 @@ struct PhoneCalendarView: View {
                         engine.prewarmFeeds(today: NativeDashPanel.todayIso())
                     }
                 }
-                .onChange(of: geo.size) { _, s in engine.setViewport(s) }
             }
-            // Full-bleed canvas: extend under the status bar AND the home-indicator inset so
-            // the grid runs edge to edge — content scrolls beneath the Dynamic Island and the
-            // floating capsules instead of stopping at solid safe-area strips. The content's
-            // own top insets (Layout.yearTop/topPad, set from the measured island height in
-            // PhoneCalendarRoot) keep the resting labels clear of the island.
+            .clipped()
+            .overlay(alignment: .top) {
+                // Let the grid run under the status bar, keeping the time and indicators legible.
+                if touch.safeTop > 0 {
+                    LinearGradient(colors: [theme.bg, theme.bg.opacity(0.94), theme.bg.opacity(0)],
+                                   startPoint: .top, endPoint: .bottom)
+                        .frame(height: touch.safeTop + 16)
+                        .allowsHitTesting(false)
+                }
+            }
             .ignoresSafeArea(.container, edges: [.top, .bottom])
             // The toolbar capsules stay INSIDE the safe area (above the home indicator).
             bottomBar
@@ -116,52 +192,36 @@ struct PhoneCalendarView: View {
                     .padding(.top, 40) // clear the Dynamic Island
             }
         }
-        .background(theme.bg.ignoresSafeArea())
-        .sheet(item: $sheetItem, onDismiss: {
-            engine.select(nil)
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
-                canvasLift = 0
+    }
+
+    private func surface(vp: Viewport, theme: Theme) -> some View {
+        // Reading `awake` here re-evaluates the body the instant the engine wakes (any
+        // navigation/animation), and drops to a single static frame when idle — same
+        // idle-CPU pattern as the Mac's calendarSurface.
+        let awake = engine.renderClock.awake
+        return ZStack(alignment: .topLeading) {
+            PhoneDriverLayer(engine: engine, vp: vp, frozen: pinchActive)
+                .id(vp) // only the native scroll drivers capture page sizes at mount
+            TimelineView(.animation(paused: !awake)) { tl in
+                // One evaluation = one rendered frame — the bench/HUD frame feed
+                // (cheap no-op unless a scene records or the HUD is on).
+                let _ = bench.benchTick(tl.date)
+                calendarScene(engine.sceneInput(at: tl.date, viewport: vp), vp: vp, theme: theme)
             }
-        }) { item in
-            PhoneEventSheet(engine: engine, boxId: item.id, theme: theme)
+            .allowsHitTesting(false) // presentational; touch goes to the drivers below
         }
-        // The dashboard drawer: TODO/PROJ/NOTE for the current scope (PhoneDashboard.swift).
-        // Medium detent keeps the calendar visible + interactive above it; row taps stash a
-        // PendingNav and dismiss — the navigation runs here, once the canvas is front again.
-        .sheet(isPresented: $showDash, onDismiss: {
-            guard let nav = pendingNav else { return }
-            pendingNav = nil
-            switch nav {
-            case let .reveal(id):
-                engine.revealAndSelect(id: id)
-            case let .note(key):
-                jumpToNoteHome(key)
+        // Sheet-reveal lift: the canvas (drivers included, so touch stays aligned)
+        // slides up to put the selected event in the sheet-free top region.
+        .offset(y: -canvasLift)
+        .simultaneousGesture(taps)
+        .simultaneousGesture(pinch)
+        // Fires on fingers-up AND system cancellation (the @GestureState reset covers
+        // both) — close the engine's pinch so z always gets its settle-to-level tween.
+        .onChange(of: pinchActive) { _, active in
+            if !active, pinchPrev != nil {
+                pinchPrev = nil
+                engine.onMagnify(delta: 0, at: .zero, began: false, ended: true)
             }
-        }) {
-            PhoneDashboardDrawer(engine: engine, theme: theme, tab: $dashTab,
-                                 onReveal: { id in
-                                     pendingNav = .reveal(id)
-                                     showDash = false
-                                 },
-                                 onJumpNote: { key in
-                                     pendingNav = .note(key)
-                                     showDash = false
-                                 })
-                                 .presentationDetents([.medium, .large])
-                                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
-                                 .presentationDragIndicator(.visible)
-        }
-        .sheet(isPresented: $showAI) {
-            VStack(spacing: 10) {
-                Image(systemName: "sparkles")
-                    .font(.title)
-                    .foregroundStyle(.tint)
-                Text("The assistant is coming to iPhone.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-            .presentationDetents([.fraction(0.25)])
-            .presentationDragIndicator(.visible)
         }
     }
 
@@ -286,12 +346,14 @@ struct PhoneCalendarView: View {
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
-                Button { showDash = true } label: {
+                Button { showDash.toggle() } label: {
                     Image(systemName: "checklist")
                         .font(.system(size: 17, weight: .medium))
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
+                .accessibilityLabel("Dashboard")
+                .accessibilityIdentifier("dashboard")
             }
             .glassEffect(.regular, in: .capsule)
         }
