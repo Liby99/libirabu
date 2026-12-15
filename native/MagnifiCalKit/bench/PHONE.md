@@ -1,4 +1,4 @@
-# iPhone bench protocol
+# iPhone and iPad benchmark protocol
 
 The phone twin of the Mac's `scripts/bench-year.sh` harness. Same stats math (`BenchStats`,
 golden-tested), same results-log line format, phone-shaped scenes driving the exact engine
@@ -50,10 +50,10 @@ Fewer `*_STEPS` = a faster, more violent gesture (8–12 ≈ a hard flick).
 
 | Value | Store |
 |---|---|
-| `display` (default) | `year-display-2026.json` — expanded real load |
-| `dense` | `year-dense-2026.json` — 3000 ev / ~500 bands stress |
-| `todos` | `todo-dense-2026.json` — real store + ~500 July todos |
-| `empty` | `empty.json` |
+| `display` (default) | Synthetic meetings, deadlines and trips throughout this year |
+| `dense` | Synthetic stress load of over 3,000 events and about 500 bands |
+| `todos` | Synthetic display load and 500 July tasks |
+| `empty` | No events |
 | `documents:<name>` | `Files ▸ MagnifiCal ▸ bench-payloads/<name>.json` — drop your Mac's `CC_DUMP_DISPLAY` dump here for the true production load |
 
 ## A/B kill switches (same binary, scheme-toggled)

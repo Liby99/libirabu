@@ -7,15 +7,12 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		058165C9F8A79A2BC08C395F /* todo-dense-2026.json in Resources */ = {isa = PBXBuildFile; fileRef = 4EE5D4DC4AC75109479AE5BA /* todo-dense-2026.json */; };
-		1BEFB4752424952B5E5E611F /* year-display-2026.json in Resources */ = {isa = PBXBuildFile; fileRef = F5729773C32B0EFA7AAFCC84 /* year-display-2026.json */; };
 		3B95945CF15D2452A4C9163E /* PhonePagers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7765505A736E0635097143E4 /* PhonePagers.swift */; };
 		445FB58B6613D0CE6604DA8C /* PhoneEventSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = D66EACD7384594DC76E7671B /* PhoneEventSheet.swift */; };
 		4CF1B947759B2107827459F5 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 37055FE5EA491AC959563A76 /* Assets.xcassets */; };
 		5C1B288740E7633B3BFD5F45 /* PhoneCalendarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E3780F4CDCE73F941004528 /* PhoneCalendarView.swift */; };
 		60520BD56021B5D89E356C33 /* Settings.bundle in Resources */ = {isa = PBXBuildFile; fileRef = C73B137C44FFFCDDEB44D1A3 /* Settings.bundle */; };
 		63DF6EB40B78FCC870E9CD0F /* CalendarApp_iOS.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB3954F3A2D0C14455D5A9D8 /* CalendarApp_iOS.swift */; };
-		66FF4ECB0B0516C56D805C09 /* empty.json in Resources */ = {isa = PBXBuildFile; fileRef = DC09AB93BC0D90C8AC31FFD8 /* empty.json */; };
 		761685EE315AC46CDA25472B /* CalendarEngine in Frameworks */ = {isa = PBXBuildFile; productRef = E02EC3E8E7DE7E8F3D6284F0 /* CalendarEngine */; };
 		82D7DE2C96E702427C580B11 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 37055FE5EA491AC959563A76 /* Assets.xcassets */; };
 		89D8B5E8C060D92C2D4CC987 /* CalendarEngine in Frameworks */ = {isa = PBXBuildFile; productRef = A76FBA6A75FEE5AB2A140C35 /* CalendarEngine */; };
@@ -23,7 +20,6 @@
 		C564D4C404DDA220E768B090 /* CalendarRender in Frameworks */ = {isa = PBXBuildFile; productRef = 5967B479A1E2FEAC3464B2E5 /* CalendarRender */; };
 		CAC038DF90EEFA84180DA5B7 /* CalendarApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D23695CB85227304AA1397E /* CalendarApp.swift */; };
 		CAC4ABF36AEB7EF351499FC5 /* PhoneMarkdown.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68DD47469E613D4977772E11 /* PhoneMarkdown.swift */; };
-		CD5287D71BD48B46891E37D3 /* year-dense-2026.json in Resources */ = {isa = PBXBuildFile; fileRef = 56281C7254A118BB9B6C37BF /* year-dense-2026.json */; };
 		D9E1CF5F081D51457C818F44 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 5D0057A7F5A522D5C2B2A4CF /* Sparkle */; };
 		E8D37545805E6F4F51BD68E5 /* SyncHarnessView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D7BA89EFFCB313E8AB4019E /* SyncHarnessView.swift */; };
 		F5D346FBFA87460E65F40852 /* PhoneDashboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0904345815835E73B7AA45CA /* PhoneDashboard.swift */; };
@@ -34,8 +30,6 @@
 		0D7BA89EFFCB313E8AB4019E /* SyncHarnessView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncHarnessView.swift; sourceTree = "<group>"; };
 		37055FE5EA491AC959563A76 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		4E3639CD4B532E23F08B37DC /* CalendarPhone.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = CalendarPhone.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		4EE5D4DC4AC75109479AE5BA /* todo-dense-2026.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "todo-dense-2026.json"; sourceTree = "<group>"; };
-		56281C7254A118BB9B6C37BF /* year-dense-2026.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "year-dense-2026.json"; sourceTree = "<group>"; };
 		59ECFAD15ACE6D6DDAB31B6B /* CalendarApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CalendarApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		68DD47469E613D4977772E11 /* PhoneMarkdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneMarkdown.swift; sourceTree = "<group>"; };
 		6E3780F4CDCE73F941004528 /* PhoneCalendarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneCalendarView.swift; sourceTree = "<group>"; };
@@ -46,8 +40,6 @@
 		CB3954F3A2D0C14455D5A9D8 /* CalendarApp_iOS.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarApp_iOS.swift; sourceTree = "<group>"; };
 		D2C5E9DE5E5E1C622FF7EFB7 /* MagnifiCalKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = MagnifiCalKit; path = ../MagnifiCalKit; sourceTree = SOURCE_ROOT; };
 		D66EACD7384594DC76E7671B /* PhoneEventSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneEventSheet.swift; sourceTree = "<group>"; };
-		DC09AB93BC0D90C8AC31FFD8 /* empty.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = empty.json; sourceTree = "<group>"; };
-		F5729773C32B0EFA7AAFCC84 /* year-display-2026.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "year-display-2026.json"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -82,17 +74,6 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
-		A2746387B01E766659E02CF4 /* bench */ = {
-			isa = PBXGroup;
-			children = (
-				DC09AB93BC0D90C8AC31FFD8 /* empty.json */,
-				4EE5D4DC4AC75109479AE5BA /* todo-dense-2026.json */,
-				56281C7254A118BB9B6C37BF /* year-dense-2026.json */,
-				F5729773C32B0EFA7AAFCC84 /* year-display-2026.json */,
-			);
-			path = bench;
-			sourceTree = "<group>";
-		};
 		C73A8954967E593392CF61B8 /* iOS */ = {
 			isa = PBXGroup;
 			children = (
@@ -125,29 +106,11 @@
 			path = Sources;
 			sourceTree = "<group>";
 		};
-		D9255D21CC81E79D12E69140 /* MagnifiCalKit */ = {
-			isa = PBXGroup;
-			children = (
-				A2746387B01E766659E02CF4 /* bench */,
-			);
-			path = MagnifiCalKit;
-			sourceTree = "<group>";
-		};
-		DBC5BC872B32B8BD4FFA5565 /* native */ = {
-			isa = PBXGroup;
-			children = (
-				D9255D21CC81E79D12E69140 /* MagnifiCalKit */,
-			);
-			name = native;
-			path = ..;
-			sourceTree = "<group>";
-		};
 		E41A996F1A8708F288CB19C3 = {
 			isa = PBXGroup;
 			children = (
 				37055FE5EA491AC959563A76 /* Assets.xcassets */,
 				C73A8954967E593392CF61B8 /* iOS */,
-				DBC5BC872B32B8BD4FFA5565 /* native */,
 				D1BF5EAF944047ED47759E40 /* Packages */,
 				D66105D5ABEEE424AD6F4810 /* Sources */,
 				3908950646AA327ED26E33E3 /* Products */,
@@ -258,10 +221,6 @@
 			files = (
 				82D7DE2C96E702427C580B11 /* Assets.xcassets in Resources */,
 				60520BD56021B5D89E356C33 /* Settings.bundle in Resources */,
-				66FF4ECB0B0516C56D805C09 /* empty.json in Resources */,
-				058165C9F8A79A2BC08C395F /* todo-dense-2026.json in Resources */,
-				CD5287D71BD48B46891E37D3 /* year-dense-2026.json in Resources */,
-				1BEFB4752424952B5E5E611F /* year-display-2026.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -18,6 +18,10 @@ each release.
 
 ## [Unreleased]
 
+### Improved
+- The mobile app supports higher refresh rates on ProMotion iPhones and reports its actual version and build in Settings.
+- Phone and iPad benchmark scenes now generate synthetic data locally, keeping private calendar fixtures out of app bundles and making the simulator build reproducible from public source.
+
 ## [0.6.0] — 2026-10-15
 
 ### Improved

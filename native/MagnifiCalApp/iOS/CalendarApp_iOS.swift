@@ -84,30 +84,24 @@ struct CalendarPhoneApp: App {
         _bench = State(initialValue: b)
     }
 
-    /// Resolve CC_BENCH_PAYLOAD and stage it as the demo store's data.json.
-    ///   display|dense|todos|empty  — fixtures bundled from CalendarKit/bench/ (project.yml)
-    ///   documents:<name>           — <Documents>/bench-payloads/<name>.json, dropped in via the
-    ///                                Files app (how the real-store CC_DUMP_DISPLAY dump gets here)
+    /// Benchmark resources come from deterministic code. Never ship calendar dumps in an app bundle.
     private static func stageBenchPayload() {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let dir = docs.appendingPathComponent("bench-store", isDirectory: true)
         let spec = ProcessInfo.processInfo.environment["CC_BENCH_PAYLOAD"] ?? "display"
-        var fixture: URL?
-        if spec.hasPrefix("documents:") {
-            fixture = docs.appendingPathComponent("bench-payloads/\(spec.dropFirst("documents:".count)).json")
-        } else {
-            let bundled = ["display": "year-display-2026", "dense": "year-dense-2026",
-                           "todos": "todo-dense-2026", "empty": "empty"]
-            fixture = bundled[spec].flatMap { Bundle.main.url(forResource: $0, withExtension: "json") }
-        }
-        guard let fixture, FileManager.default.fileExists(atPath: fixture.path) else {
-            print("PhoneBench: payload '\(spec)' not found — the store will start empty")
-            return
-        }
         do {
-            try BenchStaging.stage(fixture: fixture,
-                                   into: docs.appendingPathComponent("bench-store", isDirectory: true))
+            if spec.hasPrefix("documents:") {
+                let name = String(spec.dropFirst("documents:".count))
+                guard !name.isEmpty, !name.contains("/") else { throw CocoaError(.fileReadInvalidFileName) }
+                let fixture = docs.appendingPathComponent("bench-payloads").appendingPathComponent(name + ".json")
+                try BenchStaging.stage(fixture: fixture, into: dir)
+            } else {
+                try BenchStaging.stageSynthetic(spec, into: dir)
+            }
         } catch {
-            print("PhoneBench: staging failed: \(error)")
+            // Never silently benchmark the previous run's store on a typo or missing file.
+            try? BenchStaging.stageSynthetic("empty", into: dir)
+            print("PhoneBench: staging failed, using empty store", error)
         }
     }
 
