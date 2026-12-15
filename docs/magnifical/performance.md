@@ -235,3 +235,85 @@ The sweep samples transitions and does not exhaust every possible interval.
 BENCH_COMPONENTS=1 RUNS=21 ./scripts/bench-external-display.sh
 BENCH_ZONES=1 ./scripts/bench-external-display.sh
 ```
+
+## Dashboard checkbox refresh
+
+The dashboard must immediately reflect a local checkbox edit while preserving
+its displayed order. The engine previously parsed every event and note again,
+then rebuilt the entire project chart. With 8,721 tasks, preparing calendar
+sources took 13.697 ms, parsing took 140.877 ms and project indexing took
+5.041 ms in separate Release probes.
+
+- `440d763` keeps one immutable snapshot per engine. It reuses formatted dates
+  when their inputs match, compares source text and metadata byte for byte,
+  reparses each changed note as a unit, and merges event tasks in stable order.
+  Daily, weekly and monthly notes retain their original key and line order.
+  A new day reparses relative tokens. A calendar switch clears the snapshot.
+  An older background result cannot replace a newer edit or another calendar.
+- `2a264f0` updates projects referenced by either the old or new task lines.
+  Event bars and milestones without tasks stay in the affected chart. Context
+  changes, including edits to band notes, use the complete project builder.
+  Both paths share the same relevance and tie ranking. Task and chart caches
+  publish together.
+
+### Time on the main actor after one toggle
+
+The harness calls `applyTodoNote` or `setDailyNote` before starting the timer.
+It measures only `todoFeedRefreshNow(today:)`. No provider access, real store,
+rendering, animation, persistence, undo handling or output hashing is timed.
+The synthetic stores have 250, 1,000 or 2,500 calendar items, 148, 589 or 1,471
+daily and scope notes, Tokyo and New York anchors, 18 projects, nested tasks,
+repeated occurrences, links, tags, deadlines and bands spanning month ends.
+
+Each entry is the median of three warm medians in milliseconds on the same M4 Max
+Mac. Each capture measured the first call separately, then seven warm calls.
+The final column is the slowest of those 21 warm calls. The
+[measurements and hashes](todo-feed-runs.csv) also include the separate costs of
+full source generation, parsing and project indexing. All nine checked-state
+SHA-256 digests of the ordered task and project data matched in all nine captures.
+
+| Tasks | Edited note | Before | Cached parsing | Affected projects | Worst final |
+|---:|---|---:|---:|---:|---:|
+| 873 | Event | 15.785 | 0.991 | 0.770 | 1.013 |
+| 873 | Occurrence | 15.742 | 0.979 | 0.730 | 1.017 |
+| 873 | Daily | 15.677 | 0.939 | 0.677 | 0.843 |
+| 3,489 | Event | 63.632 | 3.645 | 2.671 | 3.495 |
+| 3,489 | Occurrence | 63.791 | 3.584 | 2.676 | 2.772 |
+| 3,489 | Daily | 62.826 | 3.491 | 2.493 | 2.961 |
+| 8,721 | Event | 159.382 | 9.336 | 7.781 | 8.945 |
+| 8,721 | Occurrence | 162.735 | 9.990 | 6.997 | 8.586 |
+| 8,721 | Daily | 158.587 | 8.882 | 6.404 | 7.737 |
+
+A binary-search merge experiment reduced the largest event median by 0.422 ms
+but increased the daily median by 1.128 ms, with a slower worst event. We kept
+the simpler stable merge. The worst large-store calls still exceed an 8.33 ms
+refresh interval. Checking source inputs and copying the new feed still scale
+with the store. A cold cache, a new day or a huge edited note can require a large
+parse. Measure the click through actual presentation on a physical display,
+including the write, layout and animation, before inferring frame delivery.
+
+The 92 focused tests passed. They cover exact UTF-8, tied tasks and projects,
+24 batches of mixed edits, raw line positions, calendar and time-zone switches,
+project membership, milestone changes, remote updates and deletes, relaunch and
+out-of-order publication. These use isolated local stores and synthetic remote
+changes. Signed-device sync remains separate.
+
+To reproduce from the private root, use Bash or Zsh. The control is the
+`746de5d` engine with the `440d763` benchmark driver, so every capture goes
+through the actual note setters. The commands use disposable source exports.
+
+```sh
+results=$(mktemp -d /tmp/magnifical-todo.XXXXXX)
+for revision in 746de5d 440d763 2a264f0; do
+  folder="$results/$revision"
+  mkdir "$folder"
+  git archive "$revision" native/MagnifiCalKit | tar -xf - -C "$folder"
+  kit="$folder/native/MagnifiCalKit"
+  git show 440d763:native/MagnifiCalKit/bench/TodoFeedBench.swift > "$kit/bench/TodoFeedBench.swift"
+  for capture in 1 2 3; do
+    BENCH_SCRATCH="$folder/build" RUNS=7 "$kit/scripts/bench-todo-feed.sh" > "$folder/$capture.csv"
+  done
+done
+diff -u <(cut -d, -f1-6,10 "$results/746de5d/1.csv") <(cut -d, -f1-6,10 "$results/2a264f0/1.csv")
+swift test --package-path native/MagnifiCalKit -j 2 --filter 'TodoFeedCacheTests|TodoFeedTests|TodoIndexTests|ProjIndexTests|DailyNoteSyncTests|MultiCalendarTests|ClockTransitionTests|CalendarAdoptionTests|SyncContinuityTests|YearBoundaryTests|Dashboard|UndoTests|TaskTests|EntityIndex'
+```

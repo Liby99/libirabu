@@ -90,6 +90,29 @@ final class TodoFeedCacheTests: XCTestCase {
         try check(engine, day: "2026-07-16")
     }
 
+    func testInterleavedEditsMatchStableFullSortAcrossBatches() throws {
+        let engine = CalendarEngine(cloudReadOnly: true)
+        let ids = (0 ..< 24).map { "item-\($0)" }
+        engine.items.events = ids.map(event)
+        for (i, id) in ids.enumerated() {
+            engine.items.richById[id] = RichFields(notes: "- [ ] Same @project:p\(i % 7)\n- [ ] Other")
+        }
+        try check(engine)
+        for step in ids.indices {
+            let i = (step * 7) % ids.count, j = (i + 5) % ids.count
+            let state = step.isMultiple(of: 2) ? "x" : " "
+            let title = step.isMultiple(of: 3) ? "same" : "Same"
+            engine.setNotes(ids[i], "- [\(state)] \(title) @project:p\(step % 5)\n- [ ] Other p:!!!")
+            engine.setNotes(ids[j], step.isMultiple(of: 5) ? "" : "- [ ] Same\n- [x] Other")
+            if step.isMultiple(of: 4) {
+                engine.items.events.swapAt(i, j)
+                engine.caches.editGen &+= 1
+            }
+            engine.todoFeedRefreshNow(today: today)
+            try check(engine)
+        }
+    }
+
     func testRawUTF8AndMetadataChangesCannotReuseEquivalentText() throws {
         let engine = CalendarEngine(cloudReadOnly: true)
         engine.items.events = [event("id")]
