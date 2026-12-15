@@ -22,6 +22,8 @@ The central interaction is the same on every screen. A year of plans becomes a m
 
 ## Working and publishing
 
+[Install MagnifiCal on iPhone and iPad](install.md) for development or TestFlight.
+
 - Develop in this private repository, on topic branches with separate worktrees where useful. Make small commits as progress lands, push the branches and merge tested work back to `main`. Record user-visible changes under Unreleased in [the private changelog](../../native/CHANGELOG.md).
 - The [public GPLv3 source](https://github.com/Liby99/magnifical) has its own history in the sibling checkout `../magnifical`. For major changes, check for upstream contributions and uncommitted files first. Run [the exporter](../../native/scripts/export-public-repo.sh) into a clean isolated clone, inspect deletions and new files, build and test there, then commit and push the reviewed public subset. The script mirrors with `--delete`. Never copy the monorepo or real calendar payloads. Preserve LICENSE, public contributions and .git.
 - Public source synchronization and binary publication are separate operations. Direct Mac builds use [GitHub Releases](https://github.com/Liby99/magnifical/releases) with signed, notarized DMGs and Sparkle. The [release script](../../native/MagnifiCalApp/scripts/release.sh) publishes binaries. Review the generated notes for private details before release. The App Store track uses Apple's update channel. Mobile testing uses TestFlight. See [distribution](../../native/MagnifiCalApp/DISTRIBUTE.md) and [earlier release decisions](../release-roadmap.md). Validate older instructions against project.yml.

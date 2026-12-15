@@ -16,11 +16,21 @@ The existing iPhone uses a compact date gutter, scrollable year strips, three-da
 
 **Alternative to compare on hardware.** When viewing an uninterrupted week with no item selected, divide the week into two independently labeled groups at a vertical fold. This shows more days but adds a second time gutter and makes panning and spanning events harder to follow. Start with the calendar plus inspector for the review.
 
+### Top-left date navigation
+
+Use **2026 › December › Week 3** in week view. Day view adds **Tuesday, 15**. The year, month and week remain individual zoom targets. Use the room in the top left to spell out the month and week. Keep the date inside the schedule pane in book and tabletop modes. If space is tight, drop the weekday before shortening the trail. Keep the complete accessible name.
+
 ### Implementation and acceptance
 
 - Use the available window, size classes, safe areas and the system's active division region. A regular-width iPad and an open Duo may have similar bounds. Width alone cannot signal a fold. Avoid a permanent seam. Never use a guessed hinge angle or hardware identifier to route content.
 - Use native controls where they adapt automatically. For the custom canvas, split at the actual region in view coordinates. Render each event fully on its side. Keep side controls clear of asymmetric insets, the camera and system gestures. Keep 44-point targets, Dynamic Type, VoiceOver, reduced motion and keyboard access.
 - Replay outer → open landscape → book → flat → portrait → tabletop → outer while inspecting an event, editing a note and during a remote change. Check drag cancellation, relayout during a pinch, Split View, light/dark and larger text. No duplicate save, reset to today, lost draft or obscured selection.
-- The starting workstation has Xcode 26.6 on macOS 26.5. Duo simulation needs [Xcode 27.1 or newer](https://developer.apple.com/documentation/xcode-release-notes/xcode-27_1-release-notes) and a compatible macOS (26.6 or later for Xcode 27.1). Install the matching runtime in Xcode Settings, then use [Device Hub](https://developer.apple.com/documentation/xcode/managing-your-simulated-and-physical-devices-in-device-hub/) to add iPhone Duo and run MagnifiCalPhoneDebug. Use its fold, open, close and rotate controls, then check on the owner's hardware.
+- The workstation now has Xcode 27.3 on macOS 27.3. Duo simulation needs [Xcode 27.1 or newer](https://developer.apple.com/documentation/xcode-release-notes/xcode-27_1-release-notes) and a compatible macOS (26.6 or later for Xcode 27.1). Install the matching iOS simulator runtime, then use [Device Hub](https://developer.apple.com/documentation/xcode/managing-your-simulated-and-physical-devices-in-device-hub/) to add iPhone Duo and run MagnifiCalPhoneDebug. Use its fold, open, close and rotate controls, then check on the owner's hardware.
 
 Apple's [Duo design guidance](https://developer.apple.com/design/human-interface-guidelines/designing-for-iphone-duo), [reserved regions](https://developer.apple.com/documentation/uikit/uiview/reservedregion) and [developer walkthrough](https://developer.apple.com/videos/play/tech-talks/111461/) inform these choices.
+
+### Review notes
+
+The owner requested full names in the top-left breadcrumb. The landscape study was reviewed with the event inspector open. The revised prototype keeps a selected meeting, note content and text selection across all five poses in a scripted DOM check. Six test widths and seven transitions per width yielded 42 checks. This verifies the prototype state changes. Native layout, interaction and camera clearance need separate simulator and hardware checks.
+
+For the implementation, use [GeometryProxy reserved regions](https://developer.apple.com/documentation/swiftui/geometryproxy/reservedregions(kind:options:layoutdirectionbehavior:)) in the same coordinates as the custom calendar. The frame already includes the system margin. An inactive division can indicate a continuous inner display. An active division must divide the calendar from the dashboard or event details. Native sheets handle their own keyboard and placement. Only simulator UI tests should set the [test device hinge](https://developer.apple.com/documentation/xcuiautomation/xcuidevice/hinge).

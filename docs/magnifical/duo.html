@@ -19,7 +19,7 @@
       <div class="workspace">
         <section class="canvas">
           <div class="datebar">
-            <button data-act="scope" aria-label="Switch day and week view">2026　›　Dec　›　Wk 3</button>
+            <button data-act="scope" aria-label="Switch day and week view">2026 › December › Week 3</button>
             <button data-act="today">Today</button>
           </div>
           <div class="hours"></div>
@@ -63,7 +63,12 @@
 #mgc-duo .canvas{position:relative;min-width:0;flex:1;background:var(--paper);padding:12px 0 16px}
 #mgc-duo button{font:inherit;cursor:pointer;color:inherit;background:none;border:0;padding:0;min-height:44px}
 #mgc-duo button:focus-visible,#mgc-duo textarea:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
-#mgc-duo .datebar{padding:0 13px 6px 20px;font-size:13px;font-weight:600}
+#mgc-duo .datebar{padding:0 13px 6px 20px;font-size:14px;font-weight:600;gap:8px}
+#mgc-duo .datebar [data-act="scope"]{display:flex;align-items:center;align-content:center;gap:2px 8px;flex-wrap:wrap;text-align:start;min-width:0;padding:3px 0}
+#mgc-duo .datebar [data-act="scope"] span{white-space:nowrap}
+#mgc-duo .datebar [data-act="scope"] span:not(:last-child){color:var(--faint);font-weight:450}
+#mgc-duo .datebar [data-act="scope"] span:not(:last-child)::after{content:"›";padding-left:8px;color:var(--faint)}
+#mgc-duo .datebar [data-act="today"]{flex:none;min-width:44px}
 #mgc-duo [data-act="today"]{color:var(--red);font-weight:550}
 #mgc-duo .hours{display:grid;grid-template-columns:37px repeat(var(--columns),minmax(0,1fr));grid-template-rows:40px repeat(6,var(--row));font-variant-numeric:tabular-nums}
 #mgc-duo .day{border-left:1px dashed var(--rule);grid-row:1 / -1;text-align:center}
@@ -132,9 +137,13 @@
     [4,4,2,'Deep work','blue','Finish the next draft.','Collect references']
   ];
   const dates = ['Mon 14','Tue 15','Wed 16','Thu 17','Fri 18'];
+  const weekdays = ['Monday','Tuesday','Wednesday','Thursday','Friday'];
   const hints = {outer:'Compact · slide-up details',wide:'Open canvas · side controls',book:'Book · timeline and details',tall:'Open canvas · bottom controls',desk:'Tabletop · timeline above the editor'};
   const state = {id:2, tab:'Event', day:false, side:false, draft:'', notes:events.map(e=>e[5]), done:[], density:1};
   function draw() {
+    const oldEditor = $('textarea');
+    const selection = oldEditor && [oldEditor.selectionStart, oldEditor.selectionEnd, oldEditor.selectionDirection];
+    const editing = document.activeElement === oldEditor;
     const pose = picker.value, tall = ['tall','desk'].includes(pose), fold = ['desk','book'].includes(pose);
     const small = pose === 'outer' || (!fold && !tall && root.clientWidth < 650);
     Object.assign(device.dataset, {pose, tall, fold, small});
@@ -144,7 +153,11 @@
     const n = state.day ? 1 : available >= 480 ? 5 : available >= 255 ? 3 : 1;
     const e = events[state.id], start = Math.max(0,Math.min(e[0]-Math.floor(n/2),5-n));
     device.style.setProperty('--columns',n);
-    $('.datebar button').textContent = available < 175 ? 'Dec '+(14+e[0])+'  ›' : '2026  ›  Dec  ›  '+(state.day?dates[e[0]]:'Wk 3');
+    const trail = ['2026', 'December', 'Week 3'];
+    if(state.day) trail.push(weekdays[e[0]]+', '+(14+e[0]));
+    const scope = $('.datebar button');
+    scope.replaceChildren(...trail.map(text=>{const part=document.createElement('span');part.textContent=text;return part}));
+    scope.setAttribute('aria-label',trail.join(', ')+'. Show '+(state.day?'week':'day'));
     let html = '';
     for (let j=0;j<n;j++) html += '<div style="grid-column:'+(j+2)+'" class="day '+(j+start===1?'current':'')+'"><b>'+dates[j+start]+'</b></div>';
     for (let j=0;j<6;j++) html += '<div class="hour" style="grid-row:'+(j+2)+'">'+((j+8)%12||12)+(j<4?' AM':' PM')+'</div>';
@@ -155,13 +168,18 @@
     $('.hours').innerHTML = html;
     root.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===state.tab));
     const tasks = (state.tab==='To-do' ? [2,4,6,7] : [state.id]).map(i=>'<label><input type="checkbox" data-check="'+i+'" '+(state.done.includes(i)?'checked':'')+'>'+events[i][6]+'</label>').join('');
-    let info = '<span class="tag" style="--event:var(--'+e[4]+')">'+dates[e[0]]+' Dec · '+((e[1]+8)%12||12)+':00 '+(e[1]<4?'AM':'PM')+'</span>';
+    let info = '<span class="tag" style="--event:var(--'+e[4]+')">'+weekdays[e[0]]+', December '+(14+e[0])+' · '+((e[1]+8)%12||12)+':00 '+(e[1]<4?'AM':'PM')+'</span>';
     if(state.tab==='Event') info+='<h2>'+e[3]+'</h2><p></p>'+tasks;
     else if(state.tab==='To-do') info='<h2>This week</h2>'+tasks;
     else info+='<h2>'+(state.tab==='Draft'?'New event':e[3])+'</h2><textarea aria-label="Draft text" placeholder="Add a title or note"></textarea>';
     $('.detail').innerHTML=info;
     if($('.detail p')) $('.detail p').textContent=state.notes[state.id];
-    if($('textarea')) $('textarea').value=state.tab==='Draft'?state.draft:state.notes[state.id];
+    const editor=$('textarea');
+    if(editor) {
+      editor.value=state.tab==='Draft'?state.draft:state.notes[state.id];
+      if(selection) editor.setSelectionRange(...selection);
+      if(editing) editor.focus({preventScroll:true});
+    }
   }
   function save() {
     if(window.openai?.setWidgetState) window.openai.setWidgetState({modelContent:{pose:picker.value},privateContent:{id:state.id,tab:state.tab,day:state.day,side:state.side}}).catch(()=>{});
