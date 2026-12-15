@@ -19,6 +19,22 @@ private struct WatchCalendarRoot: View {
     @State private var focus = WatchCalendarFocus(now: Date())
     @State private var zoom = 3.0
 
+    #if DEBUG
+    init() {
+        if let fixture = WatchCalendarFixture.active {
+            _zoom = State(initialValue: fixture.zoom)
+            _focus = State(initialValue: WatchCalendarFocus(now: fixture.fixedDate ?? Date()))
+        }
+    }
+    #endif
+
+    private func calendarNow(_ date: Date) -> Date {
+        #if DEBUG
+        if let fixed = WatchCalendarFixture.active?.fixedDate { return fixed }
+        #endif
+        return date
+    }
+
     private var visible: Bool { phase == .active && !dimmed && redaction.isEmpty }
 
     var body: some View {
@@ -28,11 +44,12 @@ private struct WatchCalendarRoot: View {
             if visible {
                 if let index = receiver.index {
                     TimelineView(.everyMinute) { tick in
-                        if !index.isExpired(at: tick.date) {
-                            WatchCalendarView(index: index, now: tick.date, reachable: receiver.reachable,
+                        let instant = calendarNow(tick.date)
+                        if !index.isExpired(at: instant) {
+                            WatchCalendarView(index: index, now: instant, reachable: receiver.reachable,
                                               focus: $focus, zoom: $zoom)
                                 .privacySensitive()
-                                .onChange(of: tick.date, initial: true) { _, now in focus.update(now: now) }
+                                .onChange(of: instant, initial: true) { _, now in focus.update(now: now) }
                                 .onChange(of: index.calendar.watchDateKey(focus.instant), initial: true) { _, _ in
                                     receiver.requestIfNeeded(focusedAt: focus.instant, details: zoom >= 1.5)
                                 }
@@ -40,7 +57,7 @@ private struct WatchCalendarRoot: View {
                                     receiver.requestIfNeeded(focusedAt: focus.instant, details: details)
                                 }
                         } else {
-                            Color.clear.onAppear { receiver.discardExpired(at: tick.date) }
+                            Color.clear.onAppear { receiver.discardExpired(at: instant) }
                         }
                     }
                 } else {
@@ -53,7 +70,7 @@ private struct WatchCalendarRoot: View {
         }
         .onChange(of: visible, initial: true) { _, active in
             guard active else { return }
-            focus.update(now: Date())
+            focus.update(now: calendarNow(Date()))
             receiver.activate(focusedAt: focus.instant)
         }
         .onChange(of: receiver.index?.snapshot.scopeID) { old, new in

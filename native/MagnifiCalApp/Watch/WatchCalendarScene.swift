@@ -125,7 +125,8 @@ struct WatchCalendarScene {
         hours = ticks
 
         let from = lanes[0].interval.start, to = lanes[6].interval.start
-        let weekTitle = format(from, "MMMd") + "–" + format(to, "d")
+        let endTemplate = cal.isDate(from, equalTo: to, toGranularity: .month) ? "d" : "MMMd"
+        let weekTitle = format(from, "MMMd") + "–" + format(to, endTemplate)
         headers = [format(focus, "y"), format(focus, "MMMM"), weekTitle, format(focus, "EMMMd")]
         let status = [yearKeys, monthKeys, weekKeys, [key(focus)]].enumerated().map { position, keys in
             index.coverage(on: keys, details: position >= 2, now: now, reachable: reachable)
@@ -146,11 +147,13 @@ struct WatchCalendarScene {
         }
 
         let spoken = format(focus, "EEEEyMMMMd")
-        let agenda = index.slices(on: key(focus)).map { slice in
-            let timing = slice.event.allDay ? "All day" : format(slice.start, "jm") + " to " + format(slice.end, "jm")
+        formatter.setLocalizedDateFormatFromTemplate("jm")
+        let spokenEvents = index.slices(on: key(focus)).map { slice in
+            let timing = slice.event.allDay ? "All day" :
+                formatter.string(from: slice.start) + " to " + formatter.string(from: slice.end)
             return slice.event.title + ", " + timing
         }.joined(separator: ". ")
-        let daySpeech = agenda.isEmpty && status.last == .recent ? "No events" : agenda
+        let daySpeech = spokenEvents.isEmpty && status.last == .recent ? "No events" : spokenEvents
         let notices = footers
         accessibility = ["Year", "Month", "Week", "Day"].enumerated().map { i, label in
             [label, spoken, notices[i], i == 3 ? daySpeech : ""].filter { !$0.isEmpty }.joined(separator: ". ")
