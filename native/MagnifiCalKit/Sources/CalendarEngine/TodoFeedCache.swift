@@ -46,6 +46,11 @@ final class TodoFeedCache: Sendable {
     init(input: TodoFeedInput, previous: TodoFeedCache?) {
         self.input = input
         let prior = previous?.input.calendar == input.calendar && previous?.today == input.today ? previous : nil
+        // Only note edits can use the project shortcut. A change to the
+        // calendar, day, zone, source ordering, bars or milestones rebuilds it.
+        var noteEdit = prior?.gen == input.gen && prior?.input.zone == input.zone &&
+            prior?.input.sources.count == input.sources.count && prior?.input.deadlines == input.deadlines
+        var affected = Set<String>()
         var retained = [Bool](repeating: false, count: input.sources.count)
         var additions: [(index: Int, task: ParsedTodo)] = []
         for (i, source) in input.sources.enumerated() {
@@ -53,7 +58,13 @@ final class TodoFeedCache: Sendable {
                source.matches(prior.input.sources[i]) {
                 retained[i] = true
             } else {
+                if noteEdit, let prior {
+                    noteEdit = source.kind == "timed" && source.matchesContext(prior.input.sources[i])
+                }
                 for task in TodoIndex.parseTodos(source, today: input.today) {
+                    if noteEdit {
+                        affected.formUnion(task.projects)
+                    }
                     additions.append((i, task))
                 }
             }
@@ -68,8 +79,14 @@ final class TodoFeedCache: Sendable {
         origins.reserveCapacity(prior?.eventSources.count ?? additions.count)
         var next = 0
         if let prior {
-            for (row, source) in prior.eventSources.enumerated() where source < retained.count && retained[source] {
+            for (row, source) in prior.eventSources.enumerated() {
                 let old = prior.todos[row]
+                guard source < retained.count, retained[source] else {
+                    if noteEdit {
+                        affected.formUnion(old.projects)
+                    }
+                    continue
+                }
                 while next < additions.count {
                     let new = additions[next]
                     if TodoIndex.orderedBefore(old, new.task) ||
@@ -100,37 +117,88 @@ final class TodoFeedCache: Sendable {
                text.utf8.elementsEqual(prior.input.notes[i].value.utf8), let range = prior.noteRanges[key] {
                 rows.append(contentsOf: prior.todos[range])
             } else {
-                rows.append(contentsOf: CalendarEngine.parseFeedNote(key: key, text: text, today: input.today))
+                let parsed = CalendarEngine.parseFeedNote(key: key, text: text, today: input.today)
+                if noteEdit, let prior {
+                    if let old = prior.noteRanges[key] {
+                        for row in prior.todos[old] {
+                            affected.formUnion(row.projects)
+                        }
+                    }
+                    for row in parsed {
+                        affected.formUnion(row.projects)
+                    }
+                }
+                rows.append(contentsOf: parsed)
             }
             ranges[key] = start ..< rows.count
         }
         noteRanges = ranges
         todos = rows
-        projects = ProjIndex.build(todos: rows, sources: input.sources, deadlines: input.deadlines, today: input.today)
+        if noteEdit, let prior {
+            for (key, range) in prior.noteRanges where input.notes[key] == nil {
+                for row in prior.todos[range] {
+                    affected.formUnion(row.projects)
+                }
+            }
+            projects = Self.refreshProjects(affected, previous: prior.projects, rows: rows, input: input)
+        } else {
+            projects = ProjIndex.build(
+                todos: rows,
+                sources: input.sources,
+                deadlines: input.deadlines,
+                today: input.today
+            )
+        }
+    }
+
+    private static func refreshProjects(_ keys: Set<String>, previous: [Project], rows: [ParsedTodo],
+                                        input: TodoFeedInput) -> [Project] {
+        guard !keys.isEmpty else { return previous }
+        guard keys.count < previous.count else {
+            return ProjIndex.build(todos: rows, sources: input.sources, deadlines: input.deadlines, today: input.today)
+        }
+        // The chart also shows bars and milestones without a task. The
+        // note-edit guard ensures their source notes and dates did not change.
+        let tasks = rows.filter { $0.projects.contains(where: keys.contains) }
+        var ids = Set(tasks.lazy.filter { $0.source == "event" }.map(\.eventId))
+        for project in previous where keys.contains(project.key) {
+            ids.formUnion(project.events.map(\.id))
+            ids.formUnion(project.deadlines.map(\.id))
+        }
+        let changed = ProjIndex.build(todos: tasks, sources: input.sources.filter { ids.contains($0.id) },
+                                      deadlines: input.deadlines, today: input.today)
+        let all = previous.filter { !keys.contains($0.key) } + changed.filter { keys.contains($0.key) }
+        return ProjIndex.ranked(all, today: input.today)
     }
 }
 
 private extension TodoSource {
+    func matchesContext(_ old: TodoSource) -> Bool {
+        kind == old.kind && sameUTF8(id, old.id) && sameUTF8(title, old.title) && sameUTF8(color, old.color)
+            && start == old.start && end == old.end && sameUTF8(originTz, old.originTz)
+            && tags.elementsEqual(old.tags, by: sameUTF8)
+    }
+
     /// Swift String equality accepts canonically equivalent text. The editor
     /// needs the actual raw UTF-8 of each line, including titles and tag casing.
+    func sameUTF8(_ a: String, _ b: String) -> Bool {
+        a.utf8.elementsEqual(b.utf8)
+    }
+
+    func sameUTF8(_ a: String?, _ b: String?) -> Bool {
+        if let a, let b {
+            return sameUTF8(a, b)
+        }
+        return a == nil && b == nil
+    }
+
     func matches(_ old: TodoSource) -> Bool {
-        func same(_ a: String, _ b: String) -> Bool {
-            a.utf8.elementsEqual(b.utf8)
-        }
-        func optional(_ a: String?, _ b: String?) -> Bool {
-            if let a, let b {
-                return same(a, b)
-            }
-            return a == nil && b == nil
-        }
-        guard kind == old.kind, same(id, old.id), same(title, old.title), same(color, old.color),
-              start == old.start, end == old.end, optional(originTz, old.originTz),
-              tags.elementsEqual(old.tags, by: same), optional(notes, old.notes),
+        guard matchesContext(old), sameUTF8(notes, old.notes),
               occurrenceNotes?.count == old.occurrenceNotes?.count else { return false }
         if let occurrences = occurrenceNotes, let previous = old.occurrenceNotes {
             for (key, value) in occurrences {
-                guard let i = previous.index(forKey: key), same(key, previous[i].key),
-                      same(value, previous[i].value) else { return false }
+                guard let i = previous.index(forKey: key), sameUTF8(key, previous[i].key),
+                      sameUTF8(value, previous[i].value) else { return false }
             }
         }
         return true

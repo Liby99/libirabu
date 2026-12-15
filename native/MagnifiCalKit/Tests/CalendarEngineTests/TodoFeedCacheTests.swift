@@ -136,6 +136,76 @@ final class TodoFeedCacheTests: XCTestCase {
         try check(engine)
     }
 
+    func testProjectEditsPreserveBarsMilestonesAndOtherMemberships() throws {
+        let engine = CalendarEngine(cloudReadOnly: true)
+        engine.items.events = [event("focus"), event("reference")]
+        engine.items.bands = [BandEvent(id: "trip", year: 2026, month: 11, track: 1, startDay: 30, endDay: 33,
+                                        title: "Trip", color: "green")]
+        engine.items.deadlines = [Deadline(id: "goal", year: 2026, month: 8, day: 18, hour: 16,
+                                           title: "Goal", color: "red")]
+        engine.items.richById["trip"] = RichFields(notes: "@project:a\n@project:b",
+                                                   occurrenceNotes: ["trip@2026-7-30": "@project:c"])
+        engine.items.richById["goal"] = RichFields(notes: "@project:c\n@project:d")
+        engine.items.richById["focus"] = RichFields(notes: "- [ ] Original @project:a")
+        engine.items.richById["reference"] = RichFields(notes: "- [ ] Shared @project:a @project:z")
+        for i in 1 ... 8 {
+            engine.items.dailyNotes["2026-07-0\(i)"] = "- [ ] Other @project:group\(i)"
+        }
+        try check(engine)
+        func refresh() throws {
+            engine.todoFeedRefreshNow(today: today)
+            try check(engine)
+        }
+        for text in [
+            "- [x] Move @project:b @project:c done:2026-07-15",
+            "- [ ] Change @project:c #proj-hide",
+            "- [ ] New @project:new\n    - [ ] Child @project:d",
+            "- [ ] No project",
+        ] {
+            engine.setNotes("focus", text)
+            try refresh()
+        }
+        engine.setDailyNote(today, "- [ ] First @project:a @project:b p:!!!!!")
+        try refresh()
+        engine.setDailyNote(today, "- [x] First @project:c @project:z")
+        try refresh()
+        // A batch can remove, add and move rows in different source groups
+        // before the dashboard asks for one publication.
+        engine.setDailyNote(today, "")
+        engine.setDailyNote("week:2026-07-12", "- [ ] Review @project:z")
+        engine.setNotes("reference", "- [x] Filed @project:c done:2026-07-15")
+        engine.setOccNote("focus", "focus@2026-6-22", "- [ ] Next @project:d")
+        try refresh()
+        engine.setNotes("trip", "@project:c\n- [ ] Join @project:d")
+        engine.setOccNote("trip", "trip@2026-7-30", "@project:e")
+        engine.setNotes("goal", "@project:e")
+        try refresh()
+        XCTAssertEqual(engine.projFeed(today: today).first { $0.key == "e" }?.deadlines.map(\.id), ["goal"])
+    }
+
+    func testEqualProjectScoresUseKeyOrderAfterToggleAndMove() throws {
+        let engine = CalendarEngine(cloudReadOnly: true)
+        let keys = ["a", "b", "c", "d"]
+        engine.items.events = keys.reversed().map(event)
+        for id in keys {
+            engine.items.richById[id] = RichFields(notes: "- [ ] Work @project:\(id) created:\(today)")
+        }
+        func checkOrder(_ expected: [String]) throws {
+            engine.todoFeedRefreshNow(today: today)
+            try check(engine)
+            XCTAssertEqual(engine.projFeed(today: today).map(\.key), expected)
+        }
+        try checkOrder(keys)
+        engine.setNotes("b", "- [x] Work @project:b created:\(today) done:\(today)")
+        try checkOrder(["a", "c", "d", "b"])
+        engine.setNotes("b", "- [ ] Work @project:b created:\(today)")
+        try checkOrder(keys)
+        engine.setNotes("b", "- [ ] Work @project:cc created:\(today)")
+        try checkOrder(["a", "c", "cc", "d"])
+        engine.setNotes("b", "- [ ] Work @project:cc created:\(today) #proj-hide")
+        try checkOrder(["a", "c", "d"])
+    }
+
     private func eventually(_ predicate: () -> Bool) async throws {
         for _ in 0 ..< 500 {
             if predicate() {
