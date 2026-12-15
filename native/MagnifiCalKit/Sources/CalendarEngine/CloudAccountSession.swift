@@ -95,6 +95,7 @@ extension CalendarEngine {
         guard !Self.isDemoMode, CloudSync.isEntitled else { return }
         cloudSession.invalidate()
         syncMonitor.account = .resolving
+        refreshProviderCalendars()
         syncMonitor.isSyncing = false
         flushPendingEdits()
         stopCloudSync()
@@ -105,5 +106,6 @@ extension CalendarEngine {
 
     func didResolveCloudAccount() {
         chrome.contentRevision &+= 1
+        refreshProviderCalendars()
     }
 }

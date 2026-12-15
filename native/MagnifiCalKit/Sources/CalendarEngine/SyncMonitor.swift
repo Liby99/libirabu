@@ -14,6 +14,9 @@ import Observation
     /// A currently-running manual "Sync Now" (drives the menu's disabled/label state).
     public var isSyncing = false
     public internal(set) var pendingUploadCount = 0
+    var externalPending = 0
+    var registryPending = 0
+    public internal(set) var externalStoreError = false
     /// Bumped every minute so views observing this object re-render their relative-time label.
     public var minuteTick = 0
 

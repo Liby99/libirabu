@@ -11,6 +11,21 @@ Connect on the Mac. Open MagnifiCal on a second device signed in to the same iCl
 3. Start without a MagnifiCal backend. A connected device pulls changes when active, on explicit refresh and during permitted background time. Other devices can view the latest complete snapshot. Provider changes made while all authorized devices sleep cannot arrive instantly. Surface this limit with timestamps and a reconnect action. Consider a minimal push relay only if measured freshness warrants it.
 4. Preserve local pending work over incoming batches. Use idempotent saves, version checks, per-calendar cursors and deletion markers. Debounced saves must survive suspension, account changes, calendar switching and failed uploads. Isolate development and production data. Test CloudKit schema and entitlements on signed devices before deployment.
 
+## Private CloudKit deployment and recovery
+
+Use the existing private database and the active MagnifiCal calendar’s zone. A successful provider refresh writes one record per external calendar. Device-only selection, credentials, change cursors and rights stay outside it. A record with no snapshot is a removal marker. Keep it so an offline Mac cannot restore a removed calendar on its next refresh. Explicit re-subscription increments the generation.
+
+| Record type | Field | CloudKit type |
+| --- | --- | --- |
+| ExternalCalendar | schema | Int64 |
+| ExternalCalendar | revision | String |
+| ExternalCalendar | digest | Bytes |
+| ExternalCalendar | payload | Asset |
+
+The payload carries the schema-v1 JSON representation of ExternalMirrorRecord. It contains opaque identifiers, calendar and event titles, locations when supplied, colors, timed instants or floating all-day dates, exclusive end times, the fetched window, refresh date and generation. Treat the data as private. Local copies and pending revisions are stored outside the editable item backup under each calendar’s display-copies folder. A failed or incomplete refresh leaves the last complete copy in place.
+
+Before distribution, confirm the schema in CloudKit Development, then follow the normal production schema review. With two signed test devices, connect one synthetic source on the Mac and leave the phone unauthorized. Check initial pull, restart offline, calendar switches, event moves, exceptions, deletions, a stale upload after removal, explicit re-subscription, sign-out and restoration of the original Apple account. Compare visible occurrence IDs against the complete received window. The local tests exercise real CKRecord and CKAsset serialization. They do not verify the server, entitlements or push delivery.
+
 ## Google and Microsoft
 
 - Keep ICS subscriptions read-only. Provider-authorized calendars need calendar selection, refresh, create, edit, delete, conflicts, permission checks and reconnect. Never silently convert a local edit into an invitation or edit someone else's meeting without the required role.

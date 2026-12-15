@@ -133,7 +133,10 @@ public extension CalendarEngine {
 
         // Re-attach external sources for the NEW calendar (its own Apple selection, its own ICS
         // feed subscriptions, its own iCloud state).
+        icsFeedByKey.removeAll()
+        restoreExternalCalendars()
         enableCloudSyncIfEntitled()
+        refreshProviderCalendars()
         importAppleCalendar()
         importICSFeeds(urls: icsFeedURLs?() ?? []) // per-calendar feed list (see ICSFeeds in CalendarUI)
         onExternalDataChange?() // dismiss any drawer/dialog bound to a now-absent item
@@ -190,7 +193,7 @@ public extension CalendarEngine {
         // registry fetch delivers one.
         let virgin = registry.activeId == CalendarRegistry.mainId
             && registry.all.map(\.id) == [CalendarRegistry.mainId]
-            && liveItemCount == 0 && items.dailyNotes.isEmpty && unsent.isEmpty
+            && externalSnapshots.isEmpty && liveItemCount == 0 && items.dailyNotes.isEmpty && unsent.isEmpty
             && items.richById.isEmpty && items.trackNames == CalendarItems().trackNames
         chrome.contentRevision &+= 1
         for m in upserts {

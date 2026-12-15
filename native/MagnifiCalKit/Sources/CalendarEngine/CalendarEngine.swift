@@ -209,9 +209,13 @@ public final class CalendarEngine {
     // "+"?
     /// The cursor is near the timeline's left border (week/day) → reveal the scale bar.
     public internal(set) var nearTlEdge = false
-    public internal(set) var year: Int
+    public internal(set) var year: Int {
+        didSet { if oldValue != year { refreshAfterYearChange() } }
+    }
     public let systemYear: Int // the real "today" year at launch — anchors the picker range
-    public var mainTz: String = "auto" // deadline main timezone (for origin-tz labels); "auto" = device zone
+    public var mainTz: String = "auto" {
+        didSet { if oldValue != mainTz, !externalSnapshots.isEmpty { refreshExternalDisplay() } }
+    }
     public var altTz: String = "none" // View ▸ Alternative Timezone → the second hour column; "none" = off
     public internal(set) var now: Date = .init()
 
@@ -239,6 +243,8 @@ public final class CalendarEngine {
 
     /// Read-only Apple Calendar imports (see ImportedItems) — separate from `items` by design.
     public internal(set) var imported = ImportedItems()
+    var externalMirrors: ExternalMirrorStore!
+    var externalRefreshTask: Task<Void, Never>?
 
     /// The keyboard-navigation cursor family (see CursorState).
     public internal(set) var cursor = CursorState()
@@ -250,10 +256,8 @@ public final class CalendarEngine {
     /// Transient scroll-gesture bookkeeping (see ScrollGestureState): live-phase flags, edge
     /// pulls, and overscroll arming. All internal — nothing here is view position.
     var scroll = ScrollGestureState()
-    /// Read-only events imported from Apple Calendar (EventKit). Kept SEPARATE from the seed arrays so
-    /// they never persist to disk / push to iCloud (they're re-fetched) and can't be edited — every edit
-    /// path targets the seed arrays. They're merged into the display caches (see ensureEventCache /
-    /// ensureBandCache). User overlays (tags/notes/promote) attach via `items.richById` by the stable id.
+    /// Keep read-only projections separate from editable items. Only their
+    /// display fields and separately authored overlays travel through iCloud.
     /// Imported id → EKEvent.eventIdentifier, rebuilt each merge. Transient (not persisted): only used to
     /// build the `ical://ekevent/…` deep-link for "Edit original", which is only offered on a live import.
     let appleImporter = AppleCalendarImporter() // internal: +AppleImport (stored props can't move to extensions)
@@ -496,7 +500,9 @@ public final class CalendarEngine {
     var unsent: [String: UploadIntent] = [:] {
         didSet { syncMonitor.pendingUploadCount = unsent.count }
     }
-    public var pendingUploadCount: Int { syncMonitor.pendingUploadCount }
+    public var pendingUploadCount: Int {
+        syncMonitor.pendingUploadCount + syncMonitor.externalPending + syncMonitor.registryPending
+    }
     /// Fired at the persist choke point with the record ids that changed since the last
     /// persist: (upserted, deleted). Phase 2's cloud layer maps these to CKSyncEngine
     /// pending changes. A change to the lane labels upserts `trackNamesRecordID`.
@@ -591,7 +597,9 @@ public final class CalendarEngine {
             chrome.dashWeekFrac = DashDefaults.weekFrac; chrome.dashMonthFrac = DashDefaults.monthFrac
         }
         pushChrome()
+        restoreExternalCalendars()
         enableCloudSyncIfEntitled()
+        if !CloudSync.isEntitled { refreshProviderCalendars() }
         scheduleDisplayDumpIfRequested() // dev: CC_DUMP_DISPLAY=<path> → write the expanded display set
         armSleep() // an untouched app settles to a paused (idle) render after the initial frame
         // First LIVE engine wins. SwiftUI view-struct reconstruction spawns throwaway engines
