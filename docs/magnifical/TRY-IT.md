@@ -2,6 +2,14 @@
 
 **Start on your Mac.** The calendar canvas and gestures should feel familiar. The clearest new features are in Settings, the event drawer and the mobile editor. A worktree is a separate checkout. When a change reaches `main`, the usual project includes it on the next build. A running copy keeps its old code.
 
+On this Mac, run this in Terminal from any directory to open the prepared build from `main`.
+
+```sh
+~/Local/Projects/libirabu/native/scripts/preview-mac.sh --open
+```
+
+You can keep the regular MagnifiCal app open. Use **MagnifiCal Preview → Settings → Account** to check the revision.
+
 ## Which build do I want?
 
 | Goal | Launch | What to expect |
@@ -29,7 +37,7 @@ On Mac, press **⌘, → Account** and check the small label in iCloud. On iPhon
 
 ## Fold and watch checks
 
-- **iPhone Duo** — [five poses](duo.md). Follow one event from the outer display to flat and half-folded portrait and landscape. Check the long date trail where space permits, camera clearance, hinge clearance and an unsaved draft.
+- **iPhone Duo** — [native screens and five-pose walkthrough](duo-validation/README.md). Follow one event from the outer display to flat and half-folded portrait and landscape. Check the long date trail where space permits, camera clearance, hinge clearance and an unsaved draft.
 - **Apple Watch** — [compare native screens](watch/validation/README.md) or [try the interactive study](watch/index.html). Start on today's dark timeline, turn the Crown out to Week, Month and Year, then back. Check the same date and hour, sparse event details and no tasks. Watch design and implementation progress are tracked in the [checkpoint](STATUS.md).
 
 Report the first unexpected result with the build label, device, action and expected outcome. Keep real event titles, account identifiers, links and credentials out of screenshots and logs.

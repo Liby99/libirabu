@@ -24,7 +24,7 @@ The city picker test sets the calendar to New York and enters a 9 a.m. meeting i
 
 The invitation check opens each Files sheet and dismisses it without saving. Independently, eight paired calendar and mail exports and twelve synthetic replies were decoded with Python’s email parser and icalendar library. Both timed and all-day requests, updates and cancellations retained their Unicode subject, guest list, times, sequence and matching MIME and calendar bodies.
 
-Live account behavior, real mail clients and device presentation timing are separate checks. The five [Duo layouts](duo.md) remain a design study.
+Live account behavior, real mail clients and device presentation timing are separate checks. The [Duo validation gallery](duo-validation/README.md) covers all five native layouts.
 
 The 11-inch iPad Pro simulator passed the time-zone flow and Compare devices with a saved event and undo. Inspect only the comparison form in the accessibility tree. The iPad calendar stays visible on either side of the form. Share codes manually if the underlying calendar contains private details.
 
@@ -37,3 +37,9 @@ On this 375-point phone the system sheet scaled a proposed 44-point button to 42
 ## Regression before the first Duo run
 
 Xcode 27.3 with an iPhone 17 Pro running iOS 26.5 passed all 11 ordinary-phone tests in the fold layout worktree. These cover time zones, comparison and undo, event editing, note editing, unsaved changes, offline provider copies after relaunch, both invitation exports, rotation, account gating, recurring notes and individual task toggles. XCTest spent extended intervals waiting for the keyboard to settle in the discard test. Use real device traces to judge input latency. This run did not involve iCloud, external accounts or the Duo hinge.
+
+## New Year paging and folding
+
+At `f80f422` the iPhone Duo (27.3) passed both [folding tests](duo-validation/README.md) and `testPagingBackAndForthAcrossNewYear` together. The latter opens the synthetic **Winter crossing** appointment on Thursday, 31 December 2026, pages to Friday, 1 January 2027 and back, then checks week, month and year navigation. The test caught January paging back to November, skipping December. The month scroller now resets on a year change. A display resize also cancels an unfinished pull.
+
+On iOS 26.5 the third-generation SE passed the same New Year test plus rotation with a partially written event. These checks used isolated demo calendars.

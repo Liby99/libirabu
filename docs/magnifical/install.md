@@ -17,6 +17,10 @@ Both use the same CalendarPhone target. The mobile app currently requires iOS or
 
 Earlier iOS Debug builds requested production CloudKit. The editable Debug build starts in a separate development directory and leaves the old cache intact. It does not migrate previous copies, pending edits, sync state, calendar selection or account connections into development. Keep the old installation data if any changes were local only.
 
+## Try iPhone Duo in Xcode
+
+Open **MagnifiCalPhoneDebug** and choose **MagnifiCal QA iPhone Duo** from the simulator destinations on this Mac. The iOS 27.3 runtime is installed. For an isolated interactive run, set the scheme’s Run environment to **CC_DEMO=bench-idle** and **CC_BENCH_PAYLOAD=empty** for that run only. Press ⌘R. Follow the [five-layout walkthrough](duo-validation/README.md). Disable both variables before testing signed sync.
+
 ## Try the Apple Watch companion
 
 The iPhone build embeds **MagnifiCalWatch**, a read-only companion for watchOS 26 or later. In Xcode, select that scheme and the paired Apple Watch destination. Use the same development team for the phone and watch targets, with the companion app ID registered for signing. Install the matching development iPhone app first. Open it on the test calendar, then open the Watch app. If the watch has no copy yet, leave both apps open and the phone nearby for the first transfer.
