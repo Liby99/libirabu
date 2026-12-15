@@ -19,6 +19,20 @@ import Observation
         pendingUploadCount + externalPending + registryPending
     }
 
+    public enum StorageIssue: Equatable {
+        case unreadable, unsaved
+
+        public var message: String {
+            switch self {
+            case .unreadable:
+                "This calendar couldn’t be read. The original file is unchanged. Check storage or restore a readable copy, then try again."
+            case .unsaved:
+                "Changes are in memory only. Keep MagnifiCal open, check available storage and try saving again."
+            }
+        }
+    }
+
+    public internal(set) var storageIssue: StorageIssue?
     public internal(set) var externalStoreError = false
     var registryStorageError = false
     public let cloudEnabled: Bool
@@ -49,6 +63,7 @@ import Observation
     }
 
     public var syncIssue: String? {
+        if let storageIssue { return storageIssue.message }
         if registryStorageError {
             return "Couldn’t save pending calendar list changes on this device."
         }
@@ -66,6 +81,7 @@ import Observation
     }
 
     public var connectivityLabel: String {
+        if let storageIssue { return storageIssue.message }
         guard cloudEnabled else { return "iCloud: Local only" }
         if let message = accountMessage ?? syncIssue {
             return message
@@ -127,7 +143,7 @@ import Observation
             return
         }
         failures[source]?.remove(phase)
-        guard source == .calendar, phase == .download, let timestampKey else { return }
+        guard source == .calendar, phase == .download, storageIssue == nil, let timestampKey else { return }
         lastSyncedAt = date
         defaults.set(date.timeIntervalSince1970, forKey: timestampKey)
     }

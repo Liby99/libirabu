@@ -92,6 +92,7 @@ struct CalendarPhoneApp: App {
                     .background(DisplayProbe(bench: bench).allowsHitTesting(false))
             }
             .ignoresSafeArea(.keyboard)
+            .modifier(CalendarStorageStatus(engine: engine))
         }
     }
 

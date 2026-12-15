@@ -163,22 +163,35 @@ struct ItemStore {
         syncStateURL = dir.appendingPathComponent("syncState.bin")
     }
 
-    func load() -> PersistedState? {
-        guard let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode(PersistedState.self, from: data)
+    /// Only a genuinely absent file can be initialized from scratch. A locked, truncated
+    /// or newer-format file must remain untouched for a later retry or recovery.
+    func read() throws -> PersistedState? {
+        do {
+            let data = try Data(contentsOf: url)
+            return try JSONDecoder().decode(PersistedState.self, from: data)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            return nil
+        }
     }
 
-    func save(_ state: PersistedState) {
+    func load() -> PersistedState? {
+        try? read()
+    }
+
+    @discardableResult
+    func save(_ state: PersistedState) -> Bool {
         // This is the user's PRIMARY calendar data — a failed write (disk full, permissions)
         // must never be swallowed silently.
         do {
             let data = try JSONEncoder().encode(state)
             try data.write(to: url, options: .atomic)
+            return true
         } catch {
             storeLog
                 .error(
                     "calendar store write FAILED (\(self.url.lastPathComponent, privacy: .public)): \(error.localizedDescription, privacy: .public)"
                 )
+            return false
         }
     }
 

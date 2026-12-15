@@ -94,8 +94,9 @@ public extension CalendarEngine {
     func switchCalendar(to id: String, persistCurrent: Bool = true) {
         guard id != registry.activeId, registry.meta(id) != nil else { return }
         commitTxn() // flush any pending edit on the current calendar
-        if persistCurrent {
+        if persistCurrent, syncMonitor.storageIssue != .unreadable {
             persistNow()
+            guard syncMonitor.storageIssue == nil else { return }
         }
         cancelPendingPersistence()
         calCountCache[registry.activeId] = liveItemCount // menu count for the calendar we're leaving
@@ -159,7 +160,7 @@ public extension CalendarEngine {
     /// Delete the current calendar (and all its data) and switch to the most-recent other one. No-op when
     /// it's the only calendar. The current calendar isn't persisted first — it's being thrown away.
     func removeCurrentCalendar() {
-        guard canRemoveCalendar else { return } // never the last calendar, never Main
+        guard canRemoveCalendar, syncMonitor.storageIssue == nil else { return } // never the last calendar, never Main
         let list = registry.all
         let doomed = registry.activeId
         let fallback = recentCalendars.first?.id ?? list.first(where: { $0.id != doomed })!.id
@@ -191,7 +192,7 @@ public extension CalendarEngine {
         // forever while the data sat in cal-… zones (the 2026-08 phone bring-up). If this
         // device knows ONLY the untouched default, adopt the primary cloud calendar when the
         // registry fetch delivers one.
-        let virgin = registry.activeId == CalendarRegistry.mainId
+        let virgin = syncMonitor.storageIssue == nil && registry.activeId == CalendarRegistry.mainId
             && registry.all.map(\.id) == [CalendarRegistry.mainId]
             && externalSnapshots.isEmpty && liveItemCount == 0 && items.dailyNotes.isEmpty && unsent.isEmpty
             && items.richById.isEmpty && items.trackNames == CalendarItems().trackNames

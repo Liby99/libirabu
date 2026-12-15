@@ -634,11 +634,23 @@ public final class CalendarEngine {
     /// an empty store on first open), backfill legacy deadline origin-tz, resume the create-counter past
     /// the calendar's ids, and repair any duplicate ids. Shared by init() and switchCalendar() — each
     /// calendar's ids are independent, so the counter is reset per calendar.
-    func restoreItemsFromStore() {
+    func restoreItemsFromStore(requiringExistingFile: Bool = false) {
+        let saved: PersistedState?
+        do {
+            saved = try store.read()
+        } catch {
+            items = CalendarItems()
+            unsent = [:]
+            syncedState = nil
+            syncMonitor.storageIssue = .unreadable
+            return
+        }
+        if requiringExistingFile, saved == nil { return }
+        syncMonitor.storageIssue = nil
         items = CalendarItems()
         createCounter = 0
         unsent = [:]
-        if let s = store.load() {
+        if let s = saved {
             unsent = s.unsent ?? [:]
             items.events = s.events; items.bands = s.bands; items.deadlines = s.deadlines
             items.richById = s.rich ?? [:]
@@ -723,7 +735,7 @@ public final class CalendarEngine {
     /// A suspension or an incoming batch can land before the delayed disk write.
     /// Flush committed work without ending an active drag/typing undo group.
     public func flushPendingEdits() {
-        guard persistWork != nil else { return }
+        guard persistWork != nil || syncMonitor.storageIssue == .unsaved else { return }
         persistNow()
     }
 

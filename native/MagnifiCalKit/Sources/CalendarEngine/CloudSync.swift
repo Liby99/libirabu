@@ -308,7 +308,8 @@ final class CloudSync: NSObject, CKSyncEngineDelegate {
     func nextRecordZoneChangeBatch(
         _ context: CKSyncEngine.SendChangesContext, syncEngine: CKSyncEngine
     ) async -> CKSyncEngine.RecordZoneChangeBatch? {
-        if readOnly || self.syncEngine !== syncEngine || engine?.cloudAccountScope == nil {
+        if readOnly || self.syncEngine !== syncEngine || engine?.cloudAccountScope == nil
+            || engine?.syncMonitor.storageIssue != nil {
             return nil
         } // hard block: a read-only client sends NOTHING
         let scope = context.options.scope
