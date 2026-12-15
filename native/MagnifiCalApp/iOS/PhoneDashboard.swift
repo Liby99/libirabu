@@ -7,6 +7,11 @@ import CalendarGeometry
 import CalendarRender
 import SwiftUI
 
+extension EnvironmentValues {
+    /// A note belongs to the presenting window or sheet, so it can outlive the dock.
+    @Entry var dashboardNoteEditor: Binding<MobileScopeNote?> = .constant(nil)
+}
+
 struct PhoneDashboardDrawer: View {
     let engine: CalendarEngine
     let theme: Theme
@@ -204,7 +209,7 @@ private struct PhoneNotePanel: View {
     let scope: String
     let key: String
     let theme: Theme
-    @State private var editing: MobileScopeNote?
+    @Environment(\.dashboardNoteEditor) private var editing
 
     var body: some View {
         let storageKey = scope == "day" ? key : scope == "week" ? "week:\(key)" : "month:\(key)"
@@ -213,7 +218,8 @@ private struct PhoneNotePanel: View {
         let title = scope == "day" ? "Daily note" : scope == "week" ? "Weekly note" : "Monthly note"
         VStack(alignment: .leading, spacing: 8) {
             Button {
-                editing = MobileScopeNote(id: storageKey, calendarID: engine.activeCalendarId, title: title, text: text)
+                editing.wrappedValue = MobileScopeNote(id: storageKey, calendarID: engine.activeCalendarId,
+                                                       title: title, text: text)
             } label: {
                 Label(text.isEmpty ? "Write a note" : "Edit note", systemImage: "square.and.pencil")
                     .frame(minHeight: 44)
@@ -236,6 +242,5 @@ private struct PhoneNotePanel: View {
             }
             .scrollIndicators(.hidden)
         }
-        .sheet(item: $editing) { note in MobileNoteEditor(engine: engine, note: note) }
     }
 }
