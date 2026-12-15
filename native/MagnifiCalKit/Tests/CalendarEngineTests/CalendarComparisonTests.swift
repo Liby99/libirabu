@@ -117,7 +117,7 @@ final class CalendarComparisonTests: XCTestCase {
 
     func testDeveloperCensusDoesNotLeakNamesOrUnrecognizedIdentifiers() throws {
         let engine = CalendarEngine()
-        let privateId = engine.createCalendar(named: "Offsite medical conference")
+        let privateId = try XCTUnwrap(engine.createCalendar(named: "Offsite medical conference"))
         engine.items.events.append(TimedEvent(id: "privatePrefix-contact", year: 2026, month: 0, day: 1,
                                               startHour: 7, endHour: 10, title: "Private event", color: "blue"))
         let report = try JSONSerialization.data(withJSONObject: engine.storeCensus())

@@ -44,6 +44,14 @@ public struct CalendarStorageStatus: ViewModifier {
                     .padding()
                 }
             }
+            .alert("Calendar list couldn’t be updated", isPresented: Binding(
+                get: { engine.syncMonitor.listChangeFailed },
+                set: { if !$0 { engine.syncMonitor.dismissListChangeFailure() } }
+            )) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Check available storage and try the change again.")
+            }
         }
     }
 }

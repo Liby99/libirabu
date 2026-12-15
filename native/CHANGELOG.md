@@ -30,6 +30,7 @@ each release.
 - Choose Refresh by year for a connected Google or Outlook calendar to preview and load earlier or later events. Your saved copy stays visible until every page arrives.
 
 ### Fixed
+- If the calendar list can’t be read, MagnifiCal keeps your selection and retries after repair. Attachment cleanup waits until it can check every calendar.
 - An unreadable calendar stays intact. If a save fails, MagnifiCal keeps your edits in memory, pauses uploads and lets you retry before switching calendars.
 - Removing one guest keeps the other invitations active. Cancellations go to the remaining guests, and custom messages preserve emoji and line breaks.
 - Editing Google or Outlook events preserves unchanged times, time zones and structured meeting locations. Outlook rooms and addresses remain available to edit in Outlook.

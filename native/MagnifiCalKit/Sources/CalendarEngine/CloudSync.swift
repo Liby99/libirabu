@@ -28,7 +28,11 @@ let cloudLog = Logger(subsystem: "dev.magnifical.calendar", category: "cloud")
 /// pruned zone names. Caveat for multi-device users: a calendar created on another device whose
 /// registry entry hasn't synced here yet would LOOK orphaned — sync all devices first.
 @MainActor public func pruneOrphanCloudZones(completion: @escaping @Sendable (Result<[String], Error>) -> Void) {
-    var keep = Set(CalendarRegistry().all.map(\.id))
+    guard let list = try? CalendarRegistry.readExisting() else {
+        completion(.failure(CocoaError(.fileReadCorruptFile)))
+        return
+    }
+    var keep = Set(list.map(\.id))
     keep.insert("Registry") // RegistrySync's zone
     keep.insert(CKRecordZone.default().zoneID.zoneName)
     let db = CKContainer(identifier: CloudSync.containerID).privateCloudDatabase

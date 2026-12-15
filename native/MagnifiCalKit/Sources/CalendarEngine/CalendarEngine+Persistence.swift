@@ -114,7 +114,14 @@ extension CalendarEngine {
     public func retryCalendarStorage() {
         switch syncMonitor.storageIssue {
         case .unreadable:
-            restoreItemsFromStore(requiringExistingFile: true)
+            let reopeningList = !registry.isOpen
+            if reopeningList {
+                registry.open()
+                guard registry.isOpen else { return }
+                store = ItemStore(calendarId: registry.activeId)
+                syncMonitor.listChangeFailed = false
+            }
+            restoreItemsFromStore(requiringExistingFile: !reopeningList)
             guard syncMonitor.storageIssue == nil else { return }
             caches.editGen &+= 1
             caches.deadlineGen &+= 1

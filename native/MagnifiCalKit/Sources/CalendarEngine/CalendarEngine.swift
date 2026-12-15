@@ -491,7 +491,7 @@ public final class CalendarEngine {
     var pendingUndo: EditState?
     private var undoWork: DispatchWorkItem?
     /// The set of calendars ("documents"); guarantees a "Main" exists + migrates a legacy install.
-    let registry = CalendarRegistry()
+    var registry = CalendarRegistry()
     /// Item counts of the INACTIVE calendars for the File ▸ Calendars submenu (see
     /// calendarMenuRows). A closed calendar's store can't change, so entries live until the
     /// calendar is switched away from (refreshed) or removed (dropped).
@@ -586,7 +586,11 @@ public final class CalendarEngine {
         // Point the store at the ACTIVE calendar (registry already migrated a legacy install into "Main")
         // and restore its persisted content into `items`.
         store = ItemStore(calendarId: registry.activeId)
-        restoreItemsFromStore()
+        if registry.isOpen {
+            restoreItemsFromStore()
+        } else {
+            syncMonitor.storageIssue = .unreadable
+        }
         mainTz = initialZone
         altTz = UserDefaults.standard.string(forKey: PrefKeys.altTz) ?? "none" // View ▸ Alternative Timezone
         migrateAnchors() // stamp anchorTz on legacy items (needs mainTz resolved above)
@@ -614,9 +618,11 @@ public final class CalendarEngine {
             chrome.dashWeekFrac = DashDefaults.weekFrac; chrome.dashMonthFrac = DashDefaults.monthFrac
         }
         pushChrome()
-        restoreExternalCalendars()
-        enableCloudSyncIfEntitled()
-        if !CloudSync.isEntitled { refreshProviderCalendars() }
+        if syncMonitor.storageIssue != .unreadable {
+            restoreExternalCalendars()
+            enableCloudSyncIfEntitled()
+            if !CloudSync.isEntitled { refreshProviderCalendars() }
+        }
         scheduleDisplayDumpIfRequested() // dev: CC_DUMP_DISPLAY=<path> → write the expanded display set
         armSleep() // an untouched app settles to a paused (idle) render after the initial frame
         // First LIVE engine wins. SwiftUI view-struct reconstruction spawns throwaway engines

@@ -48,7 +48,7 @@ final class LocalSaveRecoveryTests: XCTestCase {
     func testFailedSaveKeepsEditAndJournalInMemoryUntilDurable() throws {
         let engine = CalendarEngine()
         let first = engine.activeCalendarId
-        let other = engine.createCalendar(named: "Other")
+        let other = try XCTUnwrap(engine.createCalendar(named: "Other"))
         engine.switchCalendar(to: first)
         engine.beginSyncTracking()
         var uploads = [String]()
