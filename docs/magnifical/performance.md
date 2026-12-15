@@ -76,3 +76,26 @@ after docking the dashboard. See the [offline commands and frame indices](../../
   outgoing and incoming month alignment, and inspect the day crossfade and landing
   over 60 steps in six window configurations. Native compositing, interactive resizing
   and actual display presentations still need hardware validation.
+
+## Pinch reversal checks
+
+The 55 ms interruption scene revealed a positioning bug. On the unpatched engine at
+`ef1d073`, a second pinch at zoom 1.687 moved the timeline about 75 points at a 402-point
+window width and 46 points at 652. The 1032-point calendar already fit every day.
+The reversal was replacing the horizontal month offset while that month was still visible.
+Recomputing the two frames at the same zoom isolates this shift from normal animation time.
+
+`PinchReversalTests` intentionally chooses different targets for a second pinch,
+with 21 fractional zooms across 402, 652, 834, 1032 and 1440 points. These are stress
+cases. Their failure rate does not estimate how often people encounter the bug.
+Before the fix, 76 of the 105 cases changed a visible anchor or fade at zero travel.
+The corrected engine preserves the anchors of both visible views and seeds only
+hidden destinations. All 105 cases pass, including the subsequent reversal and
+settle. Fresh pinches and Mac dashboard gesture targeting have separate controls.
+
+```sh
+swift test -j 2 --filter 'PinchReversalTests|PhoneBenchTests|TouchViewportTests|AdaptiveMotionTests|BenchMotionTests|BenchStatsTests'
+```
+
+The headless tests check geometry. Use `bench-pinch-interrupt` on a physical display
+to verify live movement during the release and the absence of a visible jump.

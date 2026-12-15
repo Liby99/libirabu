@@ -281,4 +281,46 @@ final class PhoneBenchTests: XCTestCase {
             XCTAssertEqual(engine.z, 0, accuracy: 0.001)
         }
     }
+
+    func testBeginningReversePinchPreservesPendingSettleFrame() {
+        let previous = (Layout.labelW, Layout.mnameW, Layout.padLeft)
+        (Layout.labelW, Layout.mnameW, Layout.padLeft) = (44, 44, 0)
+        defer { (Layout.labelW, Layout.mnameW, Layout.padLeft) = previous }
+        for width: CGFloat in [402, 652, 1032] {
+            let engine = isolatedEngine()
+            engine.hasDailyDashboard = false
+            let vp = Viewport(w: width, h: width == 402 ? 874 : 1376,
+                              touch: TouchLayout(safeTop: 24, safeBottom: 20))
+            engine.setTouchViewport(vp)
+            engine.demoGoToWeek(month: 6, week: 2)
+            engine.demoGoToYear(centerMonth: 6)
+            engine.setYearScroll(clamp(yearFrame(6, vp, 0).bandY + Layout.monthH / 2 - vp.h / 2, 0, yearMaxScroll(vp)))
+            let anchor = CGPoint(x: vp.w / 2, y: vp.h / 2)
+            engine.demoMagnify(delta: 0, atView: anchor, began: true, ended: false)
+            let delta = engine.pinchDelta(ratio: pow(CGFloat(2), 1.68), spreadPerLevel: 2)
+            engine.demoMagnify(delta: delta, atView: anchor, began: false, ended: false)
+            engine.demoMagnify(delta: 0, atView: anchor, began: false, ended: true)
+            let t = Date().addingTimeInterval(-0.055)
+            _ = engine.sceneInput(at: t, viewport: vp)
+            var turning = engine.sceneInput(at: t.addingTimeInterval(0.055), viewport: vp)
+            XCTAssertGreaterThan(turning.z, 1.68)
+            XCTAssertLessThan(turning.z, 2)
+            engine.demoMagnify(delta: 0, atView: anchor, began: true, ended: false)
+            let after = engine.snapshotInput()
+            // cancelTween samples Date() on touch-down. Compare geometry at the
+            // same zoom to isolate any discontinuity from re-anchoring.
+            turning.z = after.z
+            let a = timelineInfo(turning), b = timelineInfo(after)
+            XCTAssertEqual(turning.focus, after.focus)
+            XCTAssertEqual(a.scroll, b.scroll, accuracy: 0.001)
+            XCTAssertEqual(a.tlTop, b.tlTop, accuracy: 0.001)
+            XCTAssertEqual(a.colW, b.colW, accuracy: 0.001)
+            XCTAssertEqual(
+                a.x0,
+                b.x0,
+                accuracy: 0.001,
+                "Window \(width) before \(turning.monthQX) after \(after.monthQX)"
+            )
+        }
+    }
 }

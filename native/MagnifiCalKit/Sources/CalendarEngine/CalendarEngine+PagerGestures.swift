@@ -735,55 +735,51 @@ extension CalendarEngine {
         return 0
     }
 
+    /// At a fractional zoom both neighboring layouts are visible. Retargeting
+    /// either one at touch-down would move the grid before the new pinch moves.
+    /// Only seed destinations that have no weight in the current blend.
     func captureFocus(at p: CGPoint, fromPanel: Bool = false) {
         let g = snapshot()
-        switch level(z) {
+        let current = level(z)
+        switch current {
         case 0:
-            // Whole band row (incl. the gutter: track names + month name), so a pinch
-            // starting over the labels still focuses that month.
-            if let m = monthRowAtPoint(p.x, p.y, g) {
+            // At rest the whole band row, including the gutter, chooses a month.
+            if z == 0, let m = monthRowAtPoint(p.x, p.y, g) {
                 focus = m
                 carryQuarterIntoMonth(m, at: p.x)
             }
         case 1:
-            // Zoom-IN capture: an overflowing month grid (phone) centers the week window on the
-            // viewport's visible center day; a fitted grid (desktop) zooms into the week under
-            // the pinch point — unless the pinch started over the dashboard PANEL, whose x maps
-            // to a virtual column (today's week / cursor's week / first week instead).
-            if fromPanel {
-                if !carryMonthCenterIntoWeek() {
+            // A scrolling month centres the visible columns. A fitted month
+            // follows the pointer, or the dashboard's preferred week.
+            if z <= 1, !carryMonthCenterIntoWeek() {
+                if fromPanel {
                     week = panelPinchWeekInMonth()
+                } else if let w = weekAtPointInMonth(p.x, g) {
+                    week = CGFloat(w)
                 }
-            } else if !carryMonthCenterIntoWeek(), let w = weekAtPointInMonth(p.x, g) {
-                week = CGFloat(w)
             }
-            // Zoom-OUT carry (invisible unless the pinch actually leaves month level): land the
-            // year with the focus month centered and its quarter showing the same day columns
-            // the month shows now — the reverse of case 0's drill-in seeding.
-            scrollY = clamp(centerScroll(for: focus), 0, yearMaxScroll(viewport))
-            onSetYearScroll?(scrollY)
-            carryMonthIntoQuarter()
         case 2:
-            // Record the day under the pinch (for a zoom-IN to day view), but DON'T snap `week` to
-            // its integer — that would jump a non-aligned 7-day window to the nearest week the moment
-            // you start zooming OUT. The fractional window position is preserved through the zoom.
-            // A spillover day can't be zoomed into: clamp to the nearest focus-month day, keep focus.
-            // Over the dashboard PANEL, the pointer's x maps to a virtual day PAST the window
-            // (the "zoom lands on an arbitrary next-week day" bug) → deliberate target instead.
-            if fromPanel {
-                daily.dom = min(daysInMonth(year, focus), max(1, panelPinchRelDom()))
-            } else if let d = dayAtPointInWeek(p.x, g) {
-                let rd = relDomOf(year, focus, d.year, d.month, d.day) ?? d.day
-                daily.dom = min(daysInMonth(year, focus), max(1, rd))
+            // Keep the current week, including a fractional window. A new day
+            // target is safe only while no day expansion is visible.
+            if z <= 2 {
+                if fromPanel {
+                    daily.dom = min(daysInMonth(year, focus), max(1, panelPinchRelDom()))
+                } else if let d = dayAtPointInWeek(p.x, g) {
+                    let rd = relDomOf(year, focus, d.year, d.month, d.day) ?? d.day
+                    daily.dom = min(daysInMonth(year, focus), max(1, rd))
+                }
             }
-            // Zoom-OUT carries (invisible unless the pinch leaves week level): the month view
-            // centers on the week window's center day, and — should the same pinch continue past
-            // month — the year quarter mirrors that month scroll, vertically centered on focus.
-            carryWeekCenterIntoMonth()
+            if z >= 2 {
+                carryWeekCenterIntoMonth()
+            }
+        default: break
+        }
+        // From month or week, centre the year on the focus month and carry
+        // its horizontal offset back to the quarter once the year is hidden.
+        if z >= 1, current <= 2 {
             carryMonthIntoQuarter()
             scrollY = clamp(centerScroll(for: focus), 0, yearMaxScroll(viewport))
             onSetYearScroll?(scrollY)
-        default: break
         }
         pushChrome()
     }
