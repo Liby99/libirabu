@@ -33,6 +33,10 @@ enum ExternalDisplayBench {
             print("Run scripts/bench-external-display.sh with RUNS of at least 3")
             exit(2)
         }
+        if ProcessInfo.processInfo.environment["BENCH_ZONES"] == "1" {
+            checkZoneTransitions()
+            return
+        }
         if ProcessInfo.processInfo.environment["BENCH_COMPONENTS"] == "1" {
             measureComponents(repeats: repeats)
             return

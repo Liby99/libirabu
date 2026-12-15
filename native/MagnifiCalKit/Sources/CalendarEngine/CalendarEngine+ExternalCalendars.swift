@@ -162,7 +162,20 @@ struct ExternalDisplayRows {
            zone.nextDaylightSavingTimeTransition(after: before).map({ $0 > next }) ?? true {
             return DateInterval(start: midnight, end: next)
         }
-        return local.dateInterval(of: .day, for: start)
+        guard let interval = local.dateInterval(of: .day, for: start) else { return nil }
+        if interval.end > start {
+            return interval
+        }
+        // A rollback just after midnight can repeat the tail of yesterday.
+        // Calendar may return the *first* midnight, now in the past. Check the
+        // civil date on both sides of the second midnight, and cache only this
+        // repeated stretch so an earlier meeting still uses the first one.
+        let fields: Set<Calendar.Component> = [.year, .month, .day]
+        let today = local.dateComponents(fields, from: start)
+        guard start < next,
+              local.dateComponents(fields, from: next.addingTimeInterval(-1)) == today,
+              local.dateComponents(fields, from: next) != today else { return nil }
+        return DateInterval(start: start, end: next)
     }
 
     private mutating func day(containing start: Date, clock: Clock) -> Day? {

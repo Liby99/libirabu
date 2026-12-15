@@ -102,6 +102,38 @@ final class ExternalDisplayTests: XCTestCase {
         }
     }
 
+    func testPostMidnightRollbackKeepsMeetingsInTheRepeatedPartOfYesterday() {
+        // Newfoundland changed clocks at 00:01 on November 7, 2010.
+        // The next 59 minutes were back on November 6, starting at 23:01.
+        let zone = "America/St_Johns"
+        let firstMidnight = DeadlineTZ.instant(2010, 10, 7, 2.5)
+        typealias Segment = (day: Int, from: Double, to: Double)
+        let meetings: [(id: String, start: Int, end: Int, pieces: [Segment])] = [
+            ("before", -900, -300, [(6, 23.75, 23 + 55.0 / 60)]),
+            ("midnight", 0, 30, [(7, 0, 30.0 / 3600)]),
+            ("repeated", 120, 900, [(6, 23 + 2.0 / 60, 23.25)]),
+            ("exact", 1800, 3600, [(6, 23.5, 24)]),
+            ("overnight", 2700, 4500, [(6, 23.75, 24), (7, 0, 0.25)]),
+            ("after", 3900, 4500, [(7, 5.0 / 60, 0.25)]),
+        ]
+        for order in [meetings, Array(meetings.reversed())] {
+            var rows = ExternalDisplayRows()
+            var expected: [TimedEvent] = []
+            for item in order {
+                let row = Event(id: item.id, title: "Test", start: firstMidnight.addingTimeInterval(Double(item.start)),
+                                end: firstMidnight.addingTimeInterval(Double(item.end)))
+                rows.append(row, zone: zone)
+                for (i, piece) in item.pieces.enumerated() {
+                    let id = row.boxID + (i == 0 ? "" : "-2010-11-7")
+                    expected.append(TimedEvent(id: id, year: 2010, month: 10, day: piece.day,
+                                               startHour: piece.from, endHour: piece.to, title: row.title,
+                                               color: row.color, anchorTz: zone))
+                }
+            }
+            XCTAssertEqual(rows.timed, expected)
+        }
+    }
+
     func testFloatingDatesNeverReuseTimedBoundariesAndSplitAtYearOnly() {
         let start = DeadlineTZ.instant(2024, 11, 30, 0)
         let end = DeadlineTZ.instant(2026, 0, 3, 0)
