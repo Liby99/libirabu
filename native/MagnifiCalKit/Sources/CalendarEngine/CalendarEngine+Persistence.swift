@@ -88,7 +88,7 @@ extension CalendarEngine {
         for i in items.deadlines.indices where items.deadlines[i].anchorTz == nil {
             let d = items.deadlines[i]
             if let origin = d.originTz,
-               !DeadlineTZ.sameOffset(origin, mainTz, at: DeadlineTZ.instant(d.year, d.month, d.day, d.hour)) {
+               DeadlineTZ.iana(origin) != DeadlineTZ.iana(mainTz) {
                 let w = DeadlineTZ.convertWall(d.year, d.month, d.day, d.hour, from: mainTz, to: origin)
                 items.deadlines[i].year = w.year; items.deadlines[i].month = w.month
                 items.deadlines[i].day = w.day; items.deadlines[i].hour = w.hour

@@ -375,9 +375,7 @@ extension CalendarEngine {
         // hide/exdate checks stay on the STORED anchor-tz date, so selection sync and per-occurrence
         // hides keep matching the source item.
         func localYMD(_ ymd: YMD, _ hour: CGFloat, _ anchor: String?) -> YMD {
-            guard let anchor,
-                  !DeadlineTZ.sameOffset(anchor, mainTz, at: DeadlineTZ.instant(ymd.year, ymd.month, ymd.day, hour))
-            else { return ymd }
+            guard let anchor, DeadlineTZ.iana(anchor) != DeadlineTZ.iana(mainTz) else { return ymd }
             let w = DeadlineTZ.convertWall(ymd.year, ymd.month, ymd.day, hour, from: anchor, to: mainTz)
             return YMD(w.year, w.month, w.day)
         }
@@ -493,54 +491,40 @@ extension CalendarEngine {
         return withPreview(items, { $0.id }, { $0.color = $1 })
     }
 
-    /// Re-express a stored (anchor-tz) timed event as a DISPLAY copy in the current main tz: the start
-    /// date/time is converted (normalized across midnight, so year/month/day may change), and the end
-    /// preserves the original duration — so `endHour` may exceed 24 for a span that now crosses midnight
-    /// (the renderer splits it; see cross-midnight handling). A nil anchor (demo/sample data) is treated
-    /// as already-in-main-tz → identity. The id and anchorTz are preserved (hit-testing + secondary label).
+    /// Display copies preserve the source id and zone. Resolve each endpoint so edits across clock
+    /// changes match the times in the invitation. A nil anchor means an already-local demo item.
     public func displayEvent(_ e: TimedEvent) -> TimedEvent {
-        guard let anchor = e.anchorTz,
-              !DeadlineTZ.sameOffset(anchor, mainTz, at: DeadlineTZ.instant(e.year, e.month, e.day, e.startHour))
-        else { return e }
-        let dur = max(0, e.endHour - e.startHour)
-        let w = DeadlineTZ.convertWall(e.year, e.month, e.day, e.startHour, from: anchor, to: mainTz)
-        var out = e
-        out.year = w.year; out.month = w.month; out.day = w.day
-        out.startHour = w.hour; out.endHour = w.hour + dur
-        return out
+        guard let anchor = e.anchorTz else { return e }
+        return convertedEvent(e, from: anchor, to: mainTz)
     }
 
-    /// The deadline analog: convert the single moment into the main tz (day/month/year normalized).
-    public func displayDeadline(_ d: Deadline) -> Deadline {
-        guard let anchor = d.anchorTz,
-              !DeadlineTZ.sameOffset(anchor, mainTz, at: DeadlineTZ.instant(d.year, d.month, d.day, d.hour))
-        else { return d }
-        let w = DeadlineTZ.convertWall(d.year, d.month, d.day, d.hour, from: anchor, to: mainTz)
-        var out = d
-        out.year = w.year; out.month = w.month; out.day = w.day; out.hour = w.hour
-        return out
-    }
-
-    /// Inverse of `displayEvent`: fold a DISPLAY (main-tz) event back into its stored anchor zone. Mouse
-    /// drags work in the on-screen (main-tz) grid, so a moved/resized event is converted back here before
-    /// it's written to `items.events`. Preserves the anchorTz and the (tz-invariant) duration.
+    /// Convert a drag on the display grid back to the source clock before saving.
     func anchorEvent(_ e: TimedEvent) -> TimedEvent {
-        guard let anchor = e.anchorTz,
-              !DeadlineTZ.sameOffset(anchor, mainTz, at: DeadlineTZ.instant(e.year, e.month, e.day, e.startHour))
-        else { return e }
-        let dur = max(0, e.endHour - e.startHour)
-        let w = DeadlineTZ.convertWall(e.year, e.month, e.day, e.startHour, from: mainTz, to: anchor)
+        guard let anchor = e.anchorTz else { return e }
+        return convertedEvent(e, from: mainTz, to: anchor)
+    }
+
+    private func convertedEvent(_ e: TimedEvent, from: String, to: String) -> TimedEvent {
+        let w = DeadlineTZ.convertRange(e.year, e.month, e.day, e.startHour, e.endHour, from: from, to: to)
         var out = e
         out.year = w.year; out.month = w.month; out.day = w.day
-        out.startHour = w.hour; out.endHour = w.hour + dur
+        out.startHour = w.start; out.endHour = w.end
         return out
+    }
+
+    public func displayDeadline(_ d: Deadline) -> Deadline {
+        guard let anchor = d.anchorTz else { return d }
+        return convertedDeadline(d, from: anchor, to: mainTz)
     }
 
     func anchorDeadline(_ d: Deadline) -> Deadline {
-        guard let anchor = d.anchorTz,
-              !DeadlineTZ.sameOffset(anchor, mainTz, at: DeadlineTZ.instant(d.year, d.month, d.day, d.hour))
-        else { return d }
-        let w = DeadlineTZ.convertWall(d.year, d.month, d.day, d.hour, from: mainTz, to: anchor)
+        guard let anchor = d.anchorTz else { return d }
+        return convertedDeadline(d, from: mainTz, to: anchor)
+    }
+
+    private func convertedDeadline(_ d: Deadline, from: String, to: String) -> Deadline {
+        guard DeadlineTZ.iana(from) != DeadlineTZ.iana(to) else { return d }
+        let w = DeadlineTZ.convertWall(d.year, d.month, d.day, d.hour, from: from, to: to)
         var out = d
         out.year = w.year; out.month = w.month; out.day = w.day; out.hour = w.hour
         return out
@@ -561,10 +545,18 @@ extension CalendarEngine {
         // When an anchor equals the main tz (the common case) conversion is the identity, so a neighbor
         // event just converts back to its own year and is dropped here — same result as the old filter.
         let hiddenT = Self.hiddenTagKeys // View ▸ Filter by Tags
+        var fromDecember: [TimedEvent] = []
         func take(_ e: TimedEvent, _ badge: EventBadges) {
             let d = displayEvent(e)
-            guard d.year == year, tagVisible(d.id, hiddenT) else { return }
-            out.append(d); badgeMap[d.id] = badge
+            if d.year == year {
+                guard tagVisible(d.id, hiddenT) else { return }
+                out.append(d); badgeMap[d.id] = badge
+            } else if d.year == year - 1, d.month == 11, d.endHour > CGFloat(32 - d.day) * 24,
+                      tagVisible(d.id, hiddenT) {
+                // The whole item belongs to December. Its January segments belong to this year's
+                // hit-test index, even when the caller has not yet loaded December for drawing.
+                fromDecember.append(d)
+            }
         }
         for e in items.events where abs(e.year - year) <= 1 {
             if baseHidden(occDate(YMD(e.year, e.month, e.day)), repeatOf(e.id)) {
@@ -605,11 +597,13 @@ extension CalendarEngine {
         // is split into per-day CLAMPED segment copies so its tail is hit-testable + packs on the next day,
         // matching how the overlay renders it. `out` itself stays whole (search / scroll want the full span).
         var byDay: [Int: [TimedEvent]] = [:]
-        for e in out {
-            for s in timedSegments(e) {
+        func index(_ e: TimedEvent) {
+            for s in timedSegments(e) where s.event.year == year {
                 byDay[s.event.month * 100 + s.event.day, default: []].append(s.event)
             }
         }
+        for event in out { index(event) }
+        for event in fromDecember { index(event) }
         caches.event = caches.event.filter { $0.value.gen == caches.editGen }
         caches.event[year] = (caches.editGen, out, badgeMap, byDay)
         return (out, badgeMap, byDay)

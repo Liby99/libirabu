@@ -214,7 +214,16 @@ public final class CalendarEngine {
     }
     public let systemYear: Int // the real "today" year at launch — anchors the picker range
     public var mainTz: String = "auto" {
-        didSet { if oldValue != mainTz, !externalSnapshots.isEmpty { refreshExternalDisplay() } }
+        didSet {
+            guard oldValue != mainTz else { return }
+            if externalSnapshots.isEmpty {
+                caches.editGen &+= 1
+                caches.deadlineGen &+= 1
+                chrome.contentRevision &+= 1
+            } else {
+                refreshExternalDisplay()
+            }
+        }
     }
     public var altTz: String = "none" // View ▸ Alternative Timezone → the second hour column; "none" = off
     public internal(set) var now: Date = .init()
