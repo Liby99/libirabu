@@ -154,6 +154,115 @@
             XCTAssertTrue(app.buttons["entry-edit"].waitForExistence(timeout: 5))
         }
 
+        #if compiler(>=6.4)
+            /// Change the real simulator hinge, then check the resulting view
+            /// geometry. Hinge angle alone doesn't establish the current layout.
+            func testDuoFivePosesKeepSelectionAndDraft() throws {
+                guard #available(iOS 27.1, *), let hinge = XCUIDevice.shared.hinge else {
+                    throw XCTSkip("Requires an iPhone Duo simulator")
+                }
+                let start = hinge.angle
+                defer {
+                    hinge.angle = start
+                    XCUIDevice.shared.orientation = .portrait
+                }
+                let viewport = app.otherElements["calendar.viewport"].firstMatch
+                let inspector = app.otherElements["calendar.inspector"].firstMatch
+                let dashboard = app.otherElements["dashboard.dock"].firstMatch
+                func shape(_ landscape: Bool, file: StaticString = #filePath, line: UInt = #line) {
+                    let match = NSPredicate { value, _ in
+                        guard let frame = (value as? XCUIElement)?.frame else { return false }
+                        return landscape ? frame.width > frame.height : frame.width < frame.height
+                    }
+                    let wait = XCTNSPredicateExpectation(predicate: match, object: app)
+                    XCTAssertEqual(XCTWaiter().wait(for: [wait], timeout: 8), .completed, file: file, line: line)
+                }
+                func checkControls(file: StaticString = #filePath, line: UInt = #line) {
+                    XCTAssertTrue(viewport.waitForExistence(timeout: 6), file: file, line: line)
+                    let tools = ["today", "dashboard", "calendar-more", "new-event"].map { app.buttons[$0].firstMatch }
+                    for (i, tool) in tools.enumerated() {
+                        XCTAssertTrue(tool.isHittable, tool.identifier, file: file, line: line)
+                        XCTAssertTrue(app.frame.contains(tool.frame), tool.identifier, file: file, line: line)
+                        XCTAssertGreaterThanOrEqual(tool.frame.width, 44, file: file, line: line)
+                        XCTAssertGreaterThanOrEqual(tool.frame.height, 44, file: file, line: line)
+                        for other in tools.prefix(i) {
+                            XCTAssertFalse(tool.frame.intersects(other.frame), file: file, line: line)
+                        }
+                    }
+                }
+
+                hinge.angle = 0
+                shape(false)
+                checkControls()
+                let cover = app.frame
+                capture("Duo outer")
+                tap("new-event")
+                title("Harbor fold")
+                tap("entry-save")
+
+                hinge.angle = .pi
+                XCUIDevice.shared.orientation = .landscapeLeft
+                shape(true)
+                checkControls()
+                XCTAssertGreaterThan(app.frame.width, cover.width)
+                XCTAssertFalse(dashboard.exists)
+                let flatWidth = viewport.frame.width
+                capture("Duo flat landscape")
+                find("Harbor fold")
+                XCTAssertTrue(inspector.waitForExistence(timeout: 6))
+                XCTAssertLessThan(viewport.frame.width, flatWidth)
+                let chosen = app.staticTexts["Harbor fold"].firstMatch
+                XCTAssertTrue(chosen.waitForExistence(timeout: 6))
+                capture("Duo flat inspector")
+
+                hinge.angle = .pi / 2
+                shape(true)
+                checkControls()
+                XCTAssertTrue(chosen.exists)
+                XCTAssertLessThan(viewport.frame.maxX, inspector.frame.minX)
+                XCTAssertGreaterThan(inspector.frame.width, 200)
+                capture("Duo book")
+
+                hinge.angle = .pi
+                XCUIDevice.shared.orientation = .portrait
+                shape(false)
+                XCTAssertTrue(chosen.waitForExistence(timeout: 5))
+                XCTAssertTrue(inspector.exists)
+                capture("Duo flat portrait")
+                hinge.angle = .pi / 2
+                shape(false)
+                checkControls()
+                XCTAssertTrue(chosen.exists)
+                XCTAssertLessThan(viewport.frame.maxY, inspector.frame.minY)
+                capture("Duo tabletop")
+
+                tap("entry-edit")
+                let field = app.descendants(matching: .any)["entry-title"].firstMatch
+                XCTAssertTrue(field.waitForExistence(timeout: 6))
+                field.tap()
+                field.typeText(" draft")
+                let edited = try XCTUnwrap(field.value as? String)
+                XCTAssertTrue(edited.contains("draft"))
+                capture("Duo tabletop edit")
+                hinge.angle = .pi
+                XCUIDevice.shared.orientation = .landscapeLeft
+                shape(true)
+                hinge.angle = .pi / 2
+                XCTAssertEqual(field.value as? String, edited)
+                capture("Duo book edit")
+                hinge.angle = 0
+                XCUIDevice.shared.orientation = .portrait
+                XCTAssertTrue(app.wait(for: \.frame, toEqual: cover, timeout: 8))
+                XCTAssertEqual(field.value as? String, edited)
+                capture("Duo outer draft")
+                tap("entry-save")
+                XCTAssertTrue(field.waitForNonExistence(timeout: 6))
+                find("draft")
+                XCTAssertTrue(app.staticTexts[edited].firstMatch.waitForExistence(timeout: 6))
+                tap("entry-done")
+            }
+        #endif
+
         func testPhoneRotationPreservesDraftAndControls() throws {
             try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "Requires an iPhone destination")
             defer { XCUIDevice.shared.orientation = .portrait }

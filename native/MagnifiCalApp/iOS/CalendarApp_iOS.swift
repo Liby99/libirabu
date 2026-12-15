@@ -96,8 +96,7 @@ struct CalendarPhoneApp: App {
 
         var body: some View {
             GeometryReader { geo in
-                let touch = TouchLayout(safeTop: geo.safeAreaInsets.top, safeBottom: geo.safeAreaInsets.bottom)
-                PhoneCalendarView(engine: engine, bench: bench, touch: touch)
+                PhoneCalendarView(engine: engine, bench: bench, window: MobileCalendarWindow(geo))
                     .background(DisplayProbe(bench: bench).allowsHitTesting(false))
             }
             .ignoresSafeArea(.keyboard)
