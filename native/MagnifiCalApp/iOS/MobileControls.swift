@@ -142,8 +142,12 @@ struct MobileCalendars: View {
                 }
                 Section("iCloud") {
                     LabeledContent("Account", value: statusLabel)
+                    if let message = engine.syncMonitor.syncIssue {
+                        Label(message, systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.secondary)
+                    }
                     if let date = engine.syncMonitor.lastSyncedAt, engine.syncMonitor.cloudEnabled {
-                        LabeledContent("Last activity") { Text(date, style: .relative) }
+                        LabeledContent("Last successful fetch") { Text(date, style: .relative) }
                     }
                     if engine.pendingUploadCount > 0 {
                         LabeledContent("Awaiting upload", value: "\(engine.pendingUploadCount)")

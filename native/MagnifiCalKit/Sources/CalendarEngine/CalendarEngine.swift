@@ -502,7 +502,7 @@ public final class CalendarEngine {
         didSet { syncMonitor.pendingUploadCount = unsent.count }
     }
     public var pendingUploadCount: Int {
-        syncMonitor.pendingUploadCount + syncMonitor.externalPending + syncMonitor.registryPending
+        syncMonitor.totalPending
     }
     /// Fired at the persist choke point with the record ids that changed since the last
     /// persist: (upserted, deleted). Phase 2's cloud layer maps these to CKSyncEngine
@@ -515,7 +515,7 @@ public final class CalendarEngine {
     var registrySync: RegistrySync?
     let cloudSession = CloudAccountSession()
     /// Observable "last synced" state for the Connectivity menu. Always present (shows "local only" in
-    /// the unentitled dev build); CloudSync writes `markSynced()` on each successful round-trip.
+    /// the unentitled dev build); the monitor tracks calendar and registry activity separately.
     public let syncMonitor = SyncMonitor(cloudEnabled: CloudSync.isEntitled)
 
     enum PointerKind {

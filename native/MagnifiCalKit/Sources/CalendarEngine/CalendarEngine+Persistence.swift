@@ -14,6 +14,7 @@ extension CalendarEngine {
         // throwaway store (a privacy leak into GIFs), defeating the isolation. Mirrors importAppleCalendar's
         // demo guard.
         guard CloudSync.isEntitled, !Self.isDemoMode else { return }
+        syncMonitor.activate(registry.activeId)
         let c = CloudSync(engine: self, calendarId: registry.activeId, // sync the ACTIVE calendar's zone
                           readOnly: cloudReadOnly)
         cloud = c
@@ -54,7 +55,8 @@ extension CalendarEngine {
     public func refreshConnectivity() {
         importAppleCalendar()
         importICSFeeds(urls: icsFeedURLs?() ?? [])
-        syncMonitor.isSyncing = cloud != nil
+        cloud?.retryPending()
+        registrySync?.retryPending()
         syncNow()
     }
 
