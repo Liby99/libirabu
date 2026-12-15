@@ -39,7 +39,7 @@ final class ProviderSessionTests: XCTestCase {
     let event: [String: Any] = ["id": "one", "etag": "\"1\"", "summary": "Fixture", "organizer": ["self": true],
                                 "start": ["date": "2026-12-12"], "end": ["date": "2026-12-13"]]
     var visible: ProviderFixture.Reply {
-        (200, ["items": [event]])
+        (200, ["items": [event], "nextSyncToken": "cursor"])
     }
 
     private func makeEngine() -> CalendarEngine {
@@ -107,7 +107,7 @@ final class ProviderSessionTests: XCTestCase {
             (401, [:]),
             (200, rotated),
             list,
-            (200, ["items": []]),
+            (200, ["items": [], "nextSyncToken": "cursor-2"]),
         ])
         let session = ProviderCalendarSession(engine: engine, vault: vault, transport: fixture)
         _ = await connect(session)
@@ -127,7 +127,11 @@ final class ProviderSessionTests: XCTestCase {
 
     func testScopeChangeDiscardsLatePagesAndBlocksOldEdits() async throws {
         let engine = makeEngine()
-        let fixture = try ProviderFixture(signIn + [visible, list, (200, ["items": []])]) { ordinal in
+        let fixture = try ProviderFixture(signIn + [
+            visible,
+            list,
+            (200, ["items": [], "nextSyncToken": "cursor-2"]),
+        ]) { ordinal in
             if ordinal == 6 {
                 await MainActor.run { engine.syncMonitor.account = .connected("another-identity") }
             }

@@ -50,8 +50,13 @@ struct ProviderOccurrence: Sendable {
         if let restriction {
             throw restriction
         }
-        guard let version, !version.isEmpty, !version.contains("\r"), !version.contains("\n"),
-              version != "*" else { throw ProviderFailure.missingVersion }
+        // A single strong Google or weak Graph entity tag. An unquoted wildcard
+        // or a list would permit updating a different revision.
+        guard let version else { throw ProviderFailure.missingVersion }
+        let tag = version.dropFirst(version.hasPrefix("W/") ? 2 : 0)
+        guard tag.count > 2, tag.first == "\"", tag.last == "\"",
+              tag.dropFirst().dropLast().utf8.allSatisfy({ $0 == 33 || (35 ... 126).contains($0) })
+        else { throw ProviderFailure.missingVersion }
         return version
     }
 }
@@ -183,7 +188,17 @@ enum ProviderDates {
         return date
     }
 
+    /// Foundation's ISO parser accepts a valid prefix and normalizes e.g. Feb 30
+    /// into March. A malformed provider row must fail the page, never move a meeting.
+    private static let timestamp = try! NSRegularExpression(
+        pattern: #"^[0-9]{4}-[0-9]{2}-[0-9]{2}T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])\z"#
+    )
+
     static func instant(_ string: String) throws -> Date {
+        guard (20 ... 35).contains(string.utf8.count),
+              timestamp.firstMatch(in: string, range: NSRange(string.startIndex..., in: string)) != nil
+        else { throw ProviderFailure.invalidResponse }
+        _ = try day(String(string.prefix(10)))
         let format = Date.ISO8601FormatStyle(includingFractionalSeconds: string.contains("."))
         guard let date = try? format.parse(string) else { throw ProviderFailure.invalidResponse }
         return date
