@@ -57,6 +57,7 @@ each release.
 - Large incoming calendar batches merge by ID in one pass, with duplicate changes applied once.
 - Today’s column stays visible on phone launch even in the middle of a month.
 - Clicking the “now” marker centers the time shown on your calendar, even when the Mac is in a different time zone.
+- On a new device, MagnifiCal waits for the calendar list to finish downloading and keeps your iCloud Main calendar available.
 
 ### Improved
 - Returning to the app on iPhone or iPad no longer scans every calendar or writes a diagnostic report to Files.
