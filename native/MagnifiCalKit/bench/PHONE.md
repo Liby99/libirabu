@@ -43,6 +43,7 @@ HUD), drive by hand. 60 Hz tints: green ≤ 19 ms p95, yellow > 19, red > 33.
 | `bench-week-swipe` | 3-day week-window turns + a timeline scroll leg | `CC_BENCH_WEEK_MONTH` (0), `CC_BENCH_WEEKS` (2,3), swipe knobs |
 | `bench-day-swipe` | day page turns 15→17→15 ×2 | swipe knobs |
 | `bench-pinch-zoom` | continuous pinch year→day→year ×3 (`demoMagnify`) | |
+| `bench-pinch-interrupt` | fractional pinch toward week, release and reverse after 55 ms, repeated three times | |
 
 Fewer `*_STEPS` = a faster, more violent gesture (8–12 ≈ a hard flick).
 
@@ -79,7 +80,7 @@ adjust the scene there too):
 ## Baseline matrix (record before any feature/optimization work)
 
 Into `bench/results-ios.log`, at least 3 runs per line, tag = branch:
-1. All 7 scripted scenes × payloads {display, dense, empty}.
+1. All 8 scripted scenes × payloads {display, dense, empty}.
 2. `todos` × {year-scroll, quarter-scroll, month-swipe, pinch-zoom}.
 3. A/Bs on display payload: `CC_CANVAS_OFF` × {year-scroll, quarter-scroll, month-swipe};
    `CC_ZOOMCANVAS_OFF` × pinch-zoom; `CC_BANDGRAIN_OFF` × {year-scroll, quarter-scroll}.
@@ -112,8 +113,34 @@ Review changes in the grid, bands, timed events and deadline lines. Check the fu
 composition including system glass on hardware separately.
 
 For actual Mac windows, `./scripts/bench-suite.sh` repeats month swipes, year flings
-and pinches three times. The default dense workload is generated from the same
+and uninterrupted and interrupted pinches three times. The default dense workload is generated from the same
 `BenchStaging` code as iOS. Use `PAYLOAD=display`, `empty`, `bands` or `todos` for
 other workloads. The script prints its temporary report directory. A single scene can
 retain JSON via `JSON_OUT=/tmp/month.json SCENE=bench-month-swipe ./scripts/bench-year.sh`.
 Avoid comparing old dump-derived runs with the synthetic workloads.
+
+## Reading a motion report
+
+The original fields in `bench.json` use dates supplied by SwiftUI. The `motion`
+object records actual callback arrivals on a monotonic clock for the Mac, iPhone and
+iPad. Neither timing source reports presentation to the display. Confirm final
+pacing with Instruments on a physical device. Simulator and `CC_BENCH_BACKGROUND=1`
+Mac reports are marked in `environment` and are suitable for functional checks only.
+
+- `phases` lists each gesture in order, including release when the engine runs a snap.
+  `start_ms` is measured from the first gesture. `tick_offsets_ms` and `late_offsets_ms`
+  are local to the phase with clock sleeps subtracted. Check the first leg separately.
+  The recorded `zoom_range` should stay at [3, 3] during each day swipe. The runner
+  waits for the engine to land on the day before recording.
+- `p50_ms`, `p95_ms`, `p99_ms` and `max_ms` summarize callback intervals. Idle gaps
+  between phases are excluded. The clipped wait before the first callback and the
+  final wait only count if already late. A phase with zero callbacks can still stall.
+- `over_budget` counts intervals exceeding the display budget by more than 0.5 ms.
+  `delay_ms` sums their excess over budget. Consecutive late intervals form a burst.
+  `estimated_missed_refreshes` rounds late intervals to nominal display periods and
+  subtracts one. Adaptive refresh and power limits can change the actual cadence.
+- `worst_500ms_fps` is the lowest callback rate in a complete half-second inside one
+  gesture. It is omitted for shorter gestures. `interrupted_settles` should reach
+  three for `bench-pinch-interrupt`. Check it before trusting an interruption run.
+- With `CC_PROF=1`, `gestureBegin` and `gestureEnd` mark each phase. The
+  `2a_timedLayers` layer measures event packing and placement including label lookup.

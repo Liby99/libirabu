@@ -13,4 +13,5 @@ for i in $(seq 1 "$REPS"); do
     JSON_OUT="$REPORT_DIR/month-$i.json" ./scripts/bench-year.sh
   SCENE=bench-year-fling HOVER=1 JSON_OUT="$REPORT_DIR/year-$i.json" ./scripts/bench-year.sh
   SCENE=bench-pinch-zoom JSON_OUT="$REPORT_DIR/pinch-$i.json" ./scripts/bench-year.sh
+  SCENE=bench-pinch-interrupt JSON_OUT="$REPORT_DIR/interrupt-$i.json" ./scripts/bench-year.sh
 done
