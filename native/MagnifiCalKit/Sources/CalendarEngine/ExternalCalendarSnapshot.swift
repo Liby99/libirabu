@@ -73,4 +73,16 @@ public extension CalendarEngine {
     /// Complete display copies for the active calendar, including disconnected
     /// accounts. These do not grant permission to write to the provider.
     var externalSnapshots: [ExternalCalendarSnapshot] { syncMonitor.externalSnapshots }
+
+    func externalCalendarRemoved(at id: String) -> Date? {
+        syncMonitor.removedExternalCalendars[id]
+    }
+
+    /// Call only after an explicit subscription and a successful complete fetch.
+    /// The next delivery consumes this opt-in without exposing an empty window.
+    func resumeExternalCalendar(_ id: String) {
+        if externalCalendarRemoved(at: id) != nil {
+            syncMonitor.resumingExternalCalendars.insert(id)
+        }
+    }
 }
