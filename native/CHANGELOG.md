@@ -73,6 +73,7 @@ each release.
 - On iPhone and iPad, events copied from another device show their calendar, location, complete date range and whether the original is editable here.
 - Calendar events without editing access show Check access on Mac, iPhone and iPad.
 - Checking a task on a busy dashboard now updates only the affected notes and projects.
+- Open MagnifiCal Preview directly from Finder or use `scripts/preview-mac.sh --open`. The preview keeps its own preferences and always starts with a fresh sample calendar.
 
 ## [0.6.0] — 2026-10-15
 
