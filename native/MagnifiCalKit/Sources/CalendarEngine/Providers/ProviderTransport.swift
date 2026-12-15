@@ -143,6 +143,9 @@ struct ProviderClient: Sendable {
         var visited = Set<URL>()
         while visited.count < 1000 && visited.insert(page).inserted {
             let result = try await request(page)
+            // A cancelled URL request can still deliver its final page. Discard it
+            // before decoding occurrences or committing any continuation cursor.
+            try Task.checkCancellation()
             let google = provider == .google
             let next = result[google ? "nextPageToken" : "@odata.nextLink"]
             let last = result[google ? "nextSyncToken" : "@odata.deltaLink"]

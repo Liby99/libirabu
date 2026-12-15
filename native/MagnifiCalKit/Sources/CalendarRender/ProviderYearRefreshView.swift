@@ -9,6 +9,7 @@ struct ProviderYearRefreshView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var year: Int
     @State private var problem: String?
+    @State private var request: Task<Void, Never>?
 
     init(engine: CalendarEngine, calendar: ProviderCalendar) {
         self.engine = engine
@@ -41,7 +42,7 @@ struct ProviderYearRefreshView: View {
                     }
                     .padding(14)
                 }
-                .frame(width: 460, height: 360)
+                .frame(width: 460, height: problem == nil && plan != nil ? 260 : 360)
             #else
                 NavigationStack {
                     form(plan)
@@ -56,7 +57,7 @@ struct ProviderYearRefreshView: View {
             #endif
         }
         .tint(Theme.accent)
-        .interactiveDismissDisabled(session.isBusy)
+        .onDisappear { request?.cancel() }
     }
 
     private func form(_ plan: ProviderYearRefresh?) -> some View {
@@ -97,8 +98,10 @@ struct ProviderYearRefreshView: View {
     }
 
     private var cancel: some View {
-        Button("Cancel") { dismiss() }
-            .disabled(session.isBusy)
+        Button("Cancel") {
+            request?.cancel()
+            dismiss()
+        }
     }
 
     @ViewBuilder private func apply(_ plan: ProviderYearRefresh?) -> some View {
@@ -108,15 +111,18 @@ struct ProviderYearRefreshView: View {
             Button("Refresh") {
                 guard let plan else { return }
                 problem = nil
-                Task {
-                    if await session.refresh(plan) {
+                request = Task {
+                    let success = await session.refresh(plan)
+                    guard !Task.isCancelled else { return }
+                    request = nil
+                    if success {
                         dismiss()
                     } else {
                         problem = session.message ?? "Check your connection and try again."
                     }
                 }
             }
-            .disabled(plan == nil)
+            .disabled(plan == nil || request != nil)
         }
     }
 }

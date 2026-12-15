@@ -188,6 +188,46 @@ final class ProviderCoverageTests: XCTestCase {
         }
     }
 
+    func testCancellingAtTheLastPageDoesNotPublishAReplacementOrAdvanceTheCursor() async throws {
+        // Exercise the actual atomic display store, including a fresh offline reader.
+        let engine = CalendarEngine()
+        engine.syncMonitor.account = .connected("identity")
+        let now = engine.systemYear
+        let fixture = try ProviderFixture([
+            token, list(.google), page(.google, [event(.google, id: "old", year: now)]),
+            page(.google, [event(.google, id: "new", year: now - 7)], more: true), page(.google, []),
+            list(.google), page(.google, []),
+        ]) { ordinal in
+            if ordinal == 5 {
+                withUnsafeCurrentTask { $0?.cancel() }
+            }
+        }
+        let session = ProviderCalendarSession(
+            engine: engine,
+            vault: CoverageVault(provider: .google),
+            transport: fixture
+        )
+        await session.refresh()
+        let source = try XCTUnwrap(session.accounts.first?.calendars.first)
+        let previous = engine.externalSnapshots
+        let plan = try XCTUnwrap(session.planRefresh(source, around: now - 7))
+        let request = Task { await session.refresh(plan) }
+        let success = await request.value
+        XCTAssertFalse(success)
+        XCTAssertTrue(request.isCancelled)
+        XCTAssertFalse(session.isBusy)
+        XCTAssertNil(session.message)
+        XCTAssertNil(session.problems[source.id])
+        XCTAssertEqual(engine.externalSnapshots, previous)
+        let reopened = CalendarEngine(cloudReadOnly: true)
+        XCTAssertEqual(reopened.externalSnapshots, previous)
+        XCTAssertEqual(reopened.externalSnapshots.first?.events.count, 1)
+        await session.refresh()
+        let calls = await fixture.calls
+        XCTAssertTrue(try XCTUnwrap(calls.last?.url?.query).contains("syncToken=cursor"))
+        XCTAssertEqual(engine.externalSnapshots.first?.events, previous.first?.events)
+    }
+
     func testInFlightRemoteDeliveryInvalidatesLocalCursorAndStaleConfirmation() async throws {
         let engine = engine()
         let now = engine.systemYear

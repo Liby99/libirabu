@@ -371,6 +371,7 @@ public final class ProviderCalendarSession {
         let cached = windows[source.id]
         let previous = plan == nil && removed == nil && cached?.snapshot == known ? cached?.window : nil
         let window = try await client.fetch(source, in: range, previous: previous)
+        try check(target)
         let snapshot = await window.projection(provider: client.provider)
         try check(target)
         guard engine.externalCalendarRemoved(at: source.id) == removed,
