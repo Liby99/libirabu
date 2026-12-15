@@ -17,6 +17,12 @@ Both use the same CalendarPhone target. The mobile app currently requires iOS or
 
 Earlier iOS Debug builds requested production CloudKit. The editable Debug build starts in a separate development directory and leaves the old cache intact. It does not migrate previous copies, pending edits, sync state, calendar selection or account connections into development. Keep the old installation data if any changes were local only.
 
+## Try the Apple Watch companion
+
+The iPhone build embeds **MagnifiCalWatch**, a read-only companion for watchOS 26 or later. In Xcode, select that scheme and the paired Apple Watch destination. Use the same development team for the phone and watch targets, with the companion app ID registered for signing. Install the matching development iPhone app first. Open it on the test calendar, then open the Watch app. If the watch has no copy yet, leave both apps open and the phone nearby for the first transfer.
+
+The Watch starts on Day. Turn the Digital Crown toward Year, pause at Week or Month, then turn back. Swipe to browse dates or pan hours. A saved or incomplete copy keeps its warning. There is no calendar login on the watch. See [native screens and checks](watch/validation/README.md).
+
 ## Send a new beta
 
 Use the [distribution guide](../../native/MagnifiCalApp/DISTRIBUTE.md) for the separate upload, testing group and release steps. Archive **MagnifiCalPhoneRelease** for distribution. Check the signed CloudKit and push entitlements and the production schema first. Never use the benchmark or a Debug scheme for this upload.
