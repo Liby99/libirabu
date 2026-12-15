@@ -44,7 +44,7 @@
 
 The main branch can include changes ahead of the published downloads. The mobile app supports creating and editing events, deadlines, and dashboard notes. Open the More menu to search, jump to a day, undo a change, or switch calendars. The iPad layout adjusts as the window resizes.
 
-To try the Mac app with sample events, quit other running copies and launch `scripts/preview-mac.sh` from the repository root. Each run uses a fresh calendar with imports and cloud sync disabled. The Debug build label in Account identifies the source revision.
+Run `scripts/preview-mac.sh` from the repository root to build **MagnifiCal Preview**. Use `scripts/preview-mac.sh --open` to reopen that build. The preview has its own preferences and starts with a fresh sample calendar on each launch, including from Finder. Imports and cloud sync are disabled. The Debug build label in Account identifies the source revision.
 
 This source also includes a **watchOS 26+ companion**. The dark calendar opens on the current day. Turn the Digital Crown to zoom out through Week, Month and Year. Swipe to move through time. The paired iPhone supplies a read-only copy of the selected calendar. Missing coverage and stale copies have distinct warnings.
 

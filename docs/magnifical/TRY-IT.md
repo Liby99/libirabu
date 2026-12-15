@@ -6,7 +6,7 @@
 
 | Goal | Launch | What to expect |
 | --- | --- | --- |
-| Try the Mac UI with fictional events | From the private repository root, run `native/scripts/preview-mac.sh` in Terminal. Quit any other copy with ⌘Q first. | The first run builds the app. Each run uses a fresh calendar. Cloud sync and background imports are off. The clock marker stays at 4 pm. Calendar changes stay in this temporary folder. |
+| Try the Mac UI with fictional events | Run `native/scripts/preview-mac.sh --open` from the private repository root. It opens **MagnifiCal Preview** and builds it if missing. Quit the preview with ⌘Q and omit `--open` to rebuild after source changes. | The preview has its own preferences and a new sample calendar on each launch, even from Finder. Cloud sync and background imports are off. The clock marker stays at 4 pm. Calendar changes stay in the temporary folder. |
 | Test development sync | Open [MagnifiCalApp.xcodeproj](../../native/MagnifiCalApp/MagnifiCalApp.xcodeproj) from `libirabu` in Xcode. Select **MagnifiCalDebug → My Mac**, then ⌘R. Use [MagnifiCalPhoneDebug](install.md) for your iPhone and iPad. | Use the same test iCloud account and the same calendar on each signed device. An empty development calendar can be normal on first launch. Remove any demo environment variables. |
 | Use existing production calendars | Open the installed Mac app or a distributed TestFlight build. | These receive updates separately. Check that everything has synced before replacing an installed app with a Debug build. Keep the old app data if you have unsynced changes. |
 
