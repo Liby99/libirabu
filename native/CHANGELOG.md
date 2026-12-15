@@ -49,6 +49,7 @@ each release.
 
 ### Improved
 - On iPad, open the dashboard alongside your calendar when there is room. Rotation and window resizing preserve your date, time and zoom level.
+- On iPhone and iPad, dashboard headings, tabs and date controls now follow your text size. Year, month and week are easier to tap, and note actions stack in narrow windows.
 - Swiping and pinching on busy calendars reuse month layouts and time zone labels, reducing repeated work during motion.
 - The mobile app supports higher refresh rates on ProMotion iPhones and reports its actual version and build in Settings.
 - Phone and iPad benchmark scenes now generate synthetic data locally, keeping private calendar fixtures out of app bundles and making the simulator build reproducible from public source.
