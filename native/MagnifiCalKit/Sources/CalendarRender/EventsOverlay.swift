@@ -633,7 +633,13 @@ extension EventsOverlay {
     private func timedItems(_ tl: TimelineInfo, focus: Int, fadeMul: CGFloat = 1, keyTag: String = "") -> [Item2] {
         // Pre-mount neighboring layouts even while fully transparent. Nothing is
         // drawn for fade zero, so skip placement and all per-sticker work there.
-        let key = TimedLayoutKey(year: input.year, focus: focus, editGen: editGen, dragging: draggingId)
+        let key = TimedLayoutKey(
+            year: input.year,
+            focus: focus,
+            editGen: editGen,
+            dragging: draggingId,
+            eventCount: events.count
+        )
         let month = Self.timedLayout(events: events, key: key)
         guard fadeMul != 0 else { return [] }
         var gf = input; gf.focus = focus
@@ -868,7 +874,13 @@ public extension EventsOverlay {
             _ = subLabelCache.label(event, mainTz: zone)
         }
         for month in requested {
-            let key = TimedLayoutKey(year: year, focus: month, editGen: editGen, dragging: nil)
+            let key = TimedLayoutKey(
+                year: year,
+                focus: month,
+                editGen: editGen,
+                dragging: nil,
+                eventCount: events.count
+            )
             _ = timedLayout(events: events, key: key)
         }
     }

@@ -9,6 +9,9 @@ struct TimedLayoutKey: Hashable {
     let focus: Int
     let editGen: UInt64
     let dragging: String?
+    /// viewEvents appends an adjacent year for January/December spillover
+    /// past month zoom. That changes the input without bumping editGen.
+    let eventCount: Int
 }
 
 struct TimedMonthLayout {
