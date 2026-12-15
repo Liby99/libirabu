@@ -47,6 +47,16 @@ A marker that cannot be saved holds back the local CloudKit cursor. A missed ass
 
 Use the ExternalMirrorTests fixtures for a locked directory, relaunch, another zone, late response, explicit removal, broken digest and loss of network access. These checks use synthetic CKRecord and CKAsset objects with an injected fetch function. Verify the real iCloud path separately with signed development devices.
 
+## Removal while another device has unsent changes
+
+The iCloud calendar list can deliver a removal before this device finishes saving or uploading its work. Flush any open transaction and the delayed save, then check both local documents and external display copies, including for closed calendars. The default Main calendar stays protected. A calendar that was never opened locally needs no backup.
+
+If edits or display copies are pending, write and verify a local copy under `calendar-recovery` in the current store before removing the calendar. The file is keyed by a SHA-256 digest of the calendar contents and pending revisions. Duplicate delivery alone does not create another copy. The shared attachment inventory also checks these notes, so storage cleanup leaves referenced files intact. A locked or damaged document, unreadable mirror or failed backup prevents removal and advancement of the calendar list cursor. While a removal is pending, a late upload confirmation cannot retire the old calendar’s queued changes. Other calendars continue to upload. A superseding calendar-list entry releases that hold.
+
+In **Account** on Mac or **Calendars and sync** on iPhone and iPad, **Saved on this device** appears only when there are copies or a storage problem. Restore makes a new calendar with a unique name and a fresh ID. The first upload includes all live rows and available attachments. Saved external snapshots remain viewable without signing in. Provider credentials, subscriptions, deletion requests, old CloudKit state and settings stay out of the restored calendar. Discard requires confirmation and affects only that local copy.
+
+To test this without touching an iCloud account, run `swift test --package-path native/MagnifiCalKit --filter RemoteCalendarDeletionTests` from the repository root and the simulator-only `CalendarFlowTests/testRestoreAfterRemoteRemovalRequiresConfirmationAndSurvivesRestart`. These checks use temporary stores. A real multi-device development-container run is still needed.
+
 ## Custom invitations
 
 Compose an editable subject and message with recipients and a preview. Support an independent sending account so delivery does not require either calendar provider. The sending identity must match the organizer or an authorized delegate. Confirm before sending. Avoid duplicate invitations when an external provider is already notifying attendees.

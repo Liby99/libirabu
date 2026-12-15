@@ -530,7 +530,7 @@ public final class CalendarEngine {
     let cloudSession = CloudAccountSession()
     /// Observable "last synced" state for the Connectivity menu. Always present (shows "local only" in
     /// the unentitled dev build); the monitor tracks calendar and registry activity separately.
-    public let syncMonitor = SyncMonitor(cloudEnabled: CloudSync.isEntitled)
+    public let syncMonitor = SyncMonitor(cloudEnabled: !CalendarEngine.isDemoMode && CloudSync.isEntitled)
 
     enum PointerKind {
         case navigate, move, resizeTop, resizeBottom, create // timed
@@ -573,6 +573,7 @@ public final class CalendarEngine {
 
     public init(cloudReadOnly: Bool = false) {
         self.cloudReadOnly = cloudReadOnly
+        syncMonitor.refreshCalendarRecoveries()
         let initialZone = UserDefaults.standard.string(forKey: PrefKeys.mainTz) ?? "auto"
         let clock = DeadlineTZ.calendar(initialZone)
         let c = clock.dateComponents([.year, .month, .day], from: Date())
