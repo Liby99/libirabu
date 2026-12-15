@@ -7,7 +7,10 @@ actor ProviderFixture: ProviderTransport {
     private var replies: [(Int, Data)]
     private(set) var calls: [URLRequest] = []
 
-    init(_ replies: [Reply]) throws {
+    private let beforeReply: @Sendable (Int) async -> Void
+
+    init(_ replies: [Reply], beforeReply: @escaping @Sendable (Int) async -> Void = { _ in }) throws {
+        self.beforeReply = beforeReply
         self.replies = try replies.map { try ($0.0, JSONSerialization.data(withJSONObject: $0.1)) }
     }
 
@@ -18,6 +21,7 @@ actor ProviderFixture: ProviderTransport {
             throw ProviderFailure.offline
         }
         let (status, data) = replies.removeFirst()
+        await beforeReply(calls.count)
         return (data, status)
     }
 

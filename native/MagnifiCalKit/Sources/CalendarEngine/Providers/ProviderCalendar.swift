@@ -60,6 +60,11 @@ struct ProviderWindow: Sendable {
     let events: [String: ProviderOccurrence]
     let cursor: String?
 
+    /// Keep the full sort off the main actor even for a multi-year initial pull.
+    func projection(provider: CalendarProvider) async -> ExternalCalendarSnapshot {
+        snapshot(provider: provider, receivedAt: Date())
+    }
+
     func snapshot(provider: CalendarProvider, receivedAt: Date) -> ExternalCalendarSnapshot {
         ExternalCalendarSnapshot(provider: provider.snapshotProvider, accountID: calendar.accountID,
                                  calendarID: calendar.id, title: calendar.title, receivedAt: receivedAt,

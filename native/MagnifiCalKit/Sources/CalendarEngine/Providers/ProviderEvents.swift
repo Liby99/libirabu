@@ -157,7 +157,8 @@ extension ProviderClient {
 
     /// Check current rights even for inserts. For mutations also reread the exact
     /// occurrence, then precondition the write on the version shown to the user.
-    func save(_ draft: ProviderEventDraft, in calendar: ProviderCalendar, deleting: Bool = false) async throws {
+    func save(_ draft: ProviderEventDraft, in calendar: ProviderCalendar, deleting: Bool = false,
+              authorizeWrite: @Sendable () async throws -> Void = {}) async throws {
         guard calendar.canEdit else { throw ProviderFailure.readOnly }
         guard deleting ? draft.original != nil : draft.validationMessage == nil
         else { throw ProviderFailure.invalidEvent }
@@ -179,6 +180,7 @@ extension ProviderClient {
             }
             _ = try occurrence(current, calendar: calendar, sourceID: original.sourceID).requireMutable(in: updated)
         }
+        try await authorizeWrite()
         if deleting {
             _ = try await request(url(path), method: "DELETE", version: version)
             return
