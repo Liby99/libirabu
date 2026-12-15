@@ -42,4 +42,4 @@ Xcode 27.3 with an iPhone 17 Pro running iOS 26.5 passed all 11 ordinary-phone t
 
 At `f80f422` the iPhone Duo (27.3) passed both [folding tests](duo-validation/README.md) and `testPagingBackAndForthAcrossNewYear` together. The latter opens the synthetic **Winter crossing** appointment on Thursday, 31 December 2026, pages to Friday, 1 January 2027 and back, then checks week, month and year navigation. The test caught January paging back to November, skipping December. The month scroller now resets on a year change. A display resize also cancels an unfinished pull.
 
-On iOS 26.5 the third-generation SE passed the same New Year test plus rotation with a partially written event. These checks used isolated demo calendars.
+On iOS 26.5 the third-generation SE passed the same New Year test plus rotation with a partially written event. These checks used isolated demo calendars. The iPhone 17 Pro on 26.5 passed both checks, create → find → edit → delete → undo, and relaunch with Google and Microsoft display copies while signed out.

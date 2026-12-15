@@ -13,6 +13,8 @@ Start with [the latest checkpoint](docs/magnifical/STATUS.md) and [the four work
 
 ## Safe development and validation
 
+- Keep the owner’s desktop available. Prefer terminal builds and one dedicated, headless QA simulator at a time. Avoid controlling the owner’s mouse, keyboard, app windows or personal simulators.
+- See [the test plan](docs/magnifical/TRY-IT.md) for the Mac preview. From the private root, `native/scripts/preview-mac.sh --build-only` prepares an isolated sample app without launching it. The owner can run `native/scripts/preview-mac.sh --open` to try the cached build. Check its revision under Settings → Account. Each worktree has its own cache.
 - Use isolated stores and synthetic fixtures. Keep personal calendar dumps, signing material, secret feed URLs and tokens out of commits, bundles, captures and the public tree. Never test by changing real calendars or sending real invites. Keep development and production CloudKit data separate.
 - Verify sync under delayed saves, cold starts, duplicate delivery, offline edits, calendar switches, deletions, undo, reauthentication and late upload receipts. Test signed-device convergence separately from local tests. A local-only simulator run cannot verify CloudKit.
 - From the private root run `swift test --package-path native/MagnifiCalKit`. For simulators use `xcrun simctl list devices available` and `xcodebuild -project native/MagnifiCalApp/MagnifiCalApp.xcodeproj -scheme MagnifiCalPhoneDebug -destination 'platform=iOS Simulator,id=<UDID>' -derivedDataPath /tmp/magnifical-ios CODE_SIGNING_ALLOWED=NO build`. The same target supports iPad. For macOS use MagnifiCalDebug or MagnifiCalRelease. See [the mobile benchmark guide](native/MagnifiCalKit/bench/PHONE.md).

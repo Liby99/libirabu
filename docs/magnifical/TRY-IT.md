@@ -8,7 +8,11 @@ On this Mac, run this in Terminal from any directory to open the prepared build 
 ~/Local/Projects/libirabu/native/scripts/preview-mac.sh --open
 ```
 
-You can keep the regular MagnifiCal app open. Use **MagnifiCal Preview → Settings → Account** to check the revision.
+You can keep the regular MagnifiCal app open. Use **MagnifiCal Preview → Settings → Account** to check the revision. If you prefer Finder, press **⇧⌘G**, paste the following folder path and double-click **MagnifiCal Preview**. This path belongs to the main checkout on this Mac. The Terminal command above also works if the cache has been cleared.
+
+```text
+~/Library/Caches/MagnifiCal-Preview/1ec64890cca3/Build/Products/Debug/
+```
 
 ## Which build do I want?
 
