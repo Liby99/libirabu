@@ -30,6 +30,7 @@ each release.
 - Choose Refresh by year for a connected Google or Outlook calendar to preview and load earlier or later events. Your saved copy stays visible until every page arrives.
 
 ### Fixed
+- A missing or damaged iCloud display copy is retried without clearing the last verified events. The last successful fetch date stays put while the copy is missing.
 - If the calendar list can’t be read, MagnifiCal keeps your selection and retries after repair. Attachment cleanup waits until it can check every calendar.
 - An unreadable calendar stays intact. If a save fails, MagnifiCal keeps your edits in memory, pauses uploads and lets you retry before switching calendars.
 - Removing one guest keeps the other invitations active. Cancellations go to the remaining guests, and custom messages preserve emoji and line breaks.

@@ -75,6 +75,7 @@ final class CloudSync: NSObject, CKSyncEngineDelegate {
     private var syncEngine: CKSyncEngine!
     private var starting = false
     private let progress = CloudSyncProgress(.calendar)
+    private var mirrorRecovery: Task<Void, Never>?
     private var inFlight: [String: UploadIntent] = [:]
     private let mirrorUploads = FileManager.default.temporaryDirectory
         .appendingPathComponent("calendar-upload-" + UUID().uuidString, isDirectory: true)
@@ -260,14 +261,45 @@ final class CloudSync: NSObject, CKSyncEngineDelegate {
             return
         }
         guard let engine else { return }
+        if engine.externalMirrors.retryLocalStorage() {
+            engine.externalCopiesChanged()
+            if !readOnly { localChanged(upserts: engine.externalMirrors.pending, deletes: []) }
+        }
+        retryMissingMirrors()
         progress.refresh(syncEngine, zone: zoneID, monitor: engine.syncMonitor, readOnly: readOnly) { [weak self] in
             self?.syncEngine === syncEngine
+        }
+    }
+
+    /// CKSyncEngine can advance its change cursor even when a CKAsset was
+    /// missing or damaged. Retry only those ids on startup and subsequent syncs.
+    private func retryMissingMirrors() {
+        guard mirrorRecovery == nil, let engine, let scope = engine.cloudAccountScope,
+              !engine.externalMirrors.listingFailed, !engine.externalMirrors.downloads.isEmpty else { return }
+        let tickets = engine.externalMirrors.downloads
+        let database = container.privateCloudDatabase
+        mirrorRecovery = Task { [weak self, weak engine] in
+            guard let self, let engine else { return }
+            defer { self.mirrorRecovery = nil }
+            await ExternalMirrorRecovery.fetch(tickets, in: self.zoneID, current: { name, ticket in
+                self.engine === engine && engine.cloud === self && engine.cloudAccountScope == scope
+                    && engine.activeCalendarId == self.zoneID.zoneName
+                    && engine.externalMirrors.wantsDownload(name, ticket: ticket)
+            }, load: { id in
+                try await database.record(for: id)
+            }, receive: { record in
+                self.knownRecords[record.recordID.recordName] = record
+                if self.receiveMirror(record) { engine.externalCopiesChanged() }
+                self.saveRecordCache()
+            })
         }
     }
 
     /// Detach before switching calendars so late callbacks cannot update the new calendar.
     func stop() {
         engine?.syncMonitor.setRunning(.calendar, false)
+        mirrorRecovery?.cancel()
+        mirrorRecovery = nil
         periodicTimer?.invalidate(); periodicTimer = nil
         engine?.onLocalChange = nil
         engine = nil
@@ -331,7 +363,9 @@ final class CloudSync: NSObject, CKSyncEngineDelegate {
         var seen = Set<CKRecord.ID>()
         let pending = raw.filter { change in
             switch change {
-            case let .saveRecord(id): !deletes.contains(id) && seen.insert(id).inserted
+            case let .saveRecord(id):
+                !deletes.contains(id) && engine?.externalMirrors.downloads[id.recordName] == nil
+                    && seen.insert(id).inserted
             case let .deleteRecord(id): seen.insert(id).inserted
             @unknown default: true
             }
@@ -384,7 +418,7 @@ final class CloudSync: NSObject, CKSyncEngineDelegate {
         progress.observe(event, zone: zoneID, monitor: monitor)
         switch event {
         case let .stateUpdate(e):
-            saveState(e.stateSerialization)
+            if engine?.externalMirrors.canSaveCursor == true { saveState(e.stateSerialization) }
         case let .accountChange(e):
             handleAccountChange(e)
         case let .fetchedRecordZoneChanges(e):
@@ -503,10 +537,9 @@ final class CloudSync: NSObject, CKSyncEngineDelegate {
         // LOCAL blob is never deleted from the cloud side (the P3 sweep is the only local-
         // space authority), and file- names must not reach applyRemote as item ids.
         for name in deletedNames where name.hasPrefix(ExternalMirrorRecord.prefix) {
-            if let removed = engine?.externalMirrors.remove(String(name.dropFirst(ExternalMirrorRecord.prefix.count))) {
-                engine?.externalMirrors.acknowledge(name, revision: removed.revision)
-                displayChanged = true
-            }
+            guard let engine else { continue }
+            if engine.externalMirrors.receiveDeletion(name) { displayChanged = true }
+            engine.syncMonitor.externalStoreError = engine.externalMirrors.storageIssue
         }
         if displayChanged { engine?.externalCopiesChanged() }
         let deletedIDs = deletedNames.filter {
@@ -528,15 +561,14 @@ final class CloudSync: NSObject, CKSyncEngineDelegate {
     /// A refresh can race a removal or a more recent fetch from another
     /// authorized device. Compare the payloads before deciding which to send.
     private func receiveMirror(_ record: CKRecord) -> Bool {
-        guard let engine, let value = ExternalMirrorAsset.decode(record) else {
-            self.engine?.syncMonitor.externalStoreError = true
-            return false
-        }
-        let changed = engine.externalMirrors.receive(value)
+        guard let engine else { return false }
+        let changed = engine.externalMirrors.receiveAsset(record)
+        let name = record.recordID.recordName
         engine.syncMonitor.externalPending = engine.externalMirrors.pending.count
+        engine.syncMonitor.externalStoreError = engine.externalMirrors.storageIssue
         if !readOnly {
             let edit = CKSyncEngine.PendingRecordZoneChange.saveRecord(record.recordID)
-            if engine.externalMirrors.pending.contains(value.name) {
+            if engine.externalMirrors.downloads[name] == nil && engine.externalMirrors.pending.contains(name) {
                 syncEngine.state.add(pendingRecordZoneChanges: [edit])
             } else {
                 syncEngine.state.remove(pendingRecordZoneChanges: [edit])

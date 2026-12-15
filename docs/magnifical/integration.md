@@ -39,6 +39,14 @@ Each external display copy can carry a list of non-overlapping date ranges and w
 
 The private CloudKit record fields stay the same. Older builds lack the range metadata and can describe only a single interval. Refresh the entire intended range on an updated, connected device if a legacy copy was assembled from discontinuous data.
 
+## Recovery after an incomplete download
+
+A successful iCloud batch can include a display asset that is unavailable locally. For an unreadable file, bad digest, incompatible revision or failed save, keep the last verified rows on screen. Mark the source for a direct record fetch in the same calendar zone on the next sync. The marker is an empty file named with the opaque source key. The app checks the active account, calendar and current request before applying a response. The upload of that source waits for reconciliation.
+
+A marker that cannot be saved holds back the local CloudKit cursor. A missed asset also prevents the app from advancing the last successful fetch time. Only explicit deletion or a validated replacement can remove displayed events. A failed network request leaves the previous copy intact.
+
+Use the ExternalMirrorTests fixtures for a locked directory, relaunch, another zone, late response, explicit removal, broken digest and loss of network access. These checks use synthetic CKRecord and CKAsset objects with an injected fetch function. Verify the real iCloud path separately with signed development devices.
+
 ## Custom invitations
 
 Compose an editable subject and message with recipients and a preview. Support an independent sending account so delivery does not require either calendar provider. The sending identity must match the organizer or an authorized delegate. Confirm before sending. Avoid duplicate invitations when an external provider is already notifying attendees.

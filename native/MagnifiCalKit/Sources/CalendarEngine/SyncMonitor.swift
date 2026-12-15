@@ -157,7 +157,7 @@ import Observation
             return
         }
         failures[source]?.remove(phase)
-        guard source == .calendar, phase == .download, storageIssue == nil, let timestampKey else { return }
+        guard source == .calendar, phase == .download, storageIssue == nil, !externalStoreError, let timestampKey else { return }
         lastSyncedAt = date
         defaults.set(date.timeIntervalSince1970, forKey: timestampKey)
     }
