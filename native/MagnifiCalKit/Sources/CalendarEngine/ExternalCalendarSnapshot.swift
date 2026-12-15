@@ -68,3 +68,9 @@ public struct ExternalCalendarSnapshot: Identifiable, Codable, Equatable, Sendab
         return digest.finalize().map { String(format: "%02x", $0) }.joined()
     }
 }
+
+public extension CalendarEngine {
+    /// Complete display copies for the active calendar, including disconnected
+    /// accounts. These do not grant permission to write to the provider.
+    var externalSnapshots: [ExternalCalendarSnapshot] { syncMonitor.externalSnapshots }
+}
