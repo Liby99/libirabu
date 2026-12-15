@@ -20,6 +20,10 @@ extension BenchStaging {
     public static func synthetic(_ spec: String, year: Int) throws -> PersistedState {
         var state = PersistedState(events: [], bands: [], deadlines: [])
         guard spec != "empty" else { return state }
+        if spec == "bands" {
+            state.bands = try synthetic("display", year: year).bands
+            return state
+        }
         guard ["display", "dense", "todos"].contains(spec) else { throw CocoaError(.fileReadUnknown) }
         let dense = spec == "dense"
         let titles = ["Design review", "Writing", "Planning", "Studio", "Lunch", "Office hours", "Lab meeting"]
