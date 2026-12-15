@@ -229,9 +229,8 @@ public final class PhoneBenchRunner {
         engine.demoGoToWeek(month: month, week: CGFloat(weeks[0]))
         await settle(0.8)
         begin()
-        // The phone driver's cell width: the grid split into Layout.weekDaysVisible columns
-        // (3 on the phone); engine x-space is weekIndex · 7 · dayW (PhoneWeekDriver's mirror).
-        let dayW = max(1, (engine.viewport.w - Layout.labelW) / Layout.weekDaysVisible)
+        // Mirror the driver's current 3, 5 or 7 day window. Engine offsets are weekIndex · 7 · dayW.
+        let dayW = max(1, (engine.viewport.w - Layout.labelW) / engine.viewport.weekDaysVisible)
         let steps = max(2, stepsOverride ?? envInt("CC_BENCH_SWIPE_STEPS") ?? 40)
         let gap = envDouble("CC_BENCH_SWIPE_GAP") ?? 0.15
         let fwd = zip(weeks, weeks.dropFirst()).map { ($0, $1) }

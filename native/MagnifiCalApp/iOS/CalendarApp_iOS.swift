@@ -25,25 +25,8 @@ struct CalendarPhoneApp: App {
         Layout.labelW = 44
         Layout.mnameW = 44
         Layout.padLeft = 0
-        // Legible year cells: well above the ~12pt a 31-day month gets on a portrait screen.
-        // Each quarter overflows into its own horizontal scroll (see PhoneYearDriver).
-        Layout.yearMinDayW = 45
-        // Week view shows a 3-day window (7 columns are unreadably narrow in portrait); the
-        // window scrolls day-aligned across the month's full week grid (see PhoneWeekDriver).
-        Layout.weekDaysVisible = 3
-        // Top insets (yearTop/topPad) are finalized in PhoneCalendarRoot once the device's
-        // status-bar inset is measured — the canvas runs full-bleed under the Dynamic Island
-        // and the content starts just below it. These are pre-measure fallbacks only.
-        Layout.yearTop = 0
-        Layout.topPad = 32
-        // The floating glass toolbar's footprint measured from the physical bottom edge
-        // (34 home-indicator + 4 inset + 44 capsule). The month/week timeline bottoms out
-        // above this; tune here as the toolbar evolves.
-        Layout.bottomBarH = 82
-        // …and the last quarter must scroll clear of the floating glass toolbar. The canvas
-        // is full-bleed (ignores the bottom safe area), so measured from the PHYSICAL bottom:
-        // ~34 home-indicator inset + 4 toolbar inset + 44 capsule + breathing room.
-        Layout.bottomPad = 104
+        // Top and bottom insets, minimum day widths and week columns belong to each
+        // measured Viewport. They change with rotation, window size and dashboard placement.
         // Larger event titles: only a screenful of cells is visible at a time on the phone.
         BandStyle.titleSize = 15
         NativeDash.readOnly = false
@@ -72,9 +55,7 @@ struct CalendarPhoneApp: App {
         // The bench runner is inert outside CC_DEMO/CC_FPS_HUD runs (benchTick is a cheap
         // no-op). Frame budget from the real display, so the HUD tints and frames_over_budget
         // are display-rate-aware (60 Hz non-Pro vs 120 Hz ProMotion).
-        let b = PhoneBenchRunner()
-        b.budgetMs = 1000.0 / Double(max(30, UIScreen.main.maximumFramesPerSecond))
-        _bench = State(initialValue: b)
+        _bench = State(initialValue: PhoneBenchRunner())
     }
 
     /// Benchmark resources come from deterministic code. Never ship calendar dumps in an app bundle.
@@ -98,35 +79,50 @@ struct CalendarPhoneApp: App {
         }
     }
 
-    /// Extra breathing room between the bottom of the status bar / Dynamic Island and the
-    /// first content (year: day-number header; month: date row). Tune to taste.
-    private static let topBreathingRoom: CGFloat = 52
-
-    /// Measures the device's top safe-area inset (Dynamic Island / status bar) BEFORE the
-    /// calendar mounts, then finalizes the top layout knobs: the canvas itself runs
-    /// full-bleed under the status bar (no solid strip up there — the grid shows through),
-    /// and the content top insets (yearTop/topPad) clear the island by exactly its height.
-    /// Mounting after measurement preserves the knobs' write-once-before-first-render rule.
+    /// Read the unexpanded window here. Only the canvas inside PhoneCalendarView extends
+    /// under the system bars. Toolbars and a docked dashboard stay in the safe rectangle.
     private struct PhoneCalendarRoot: View {
         let engine: CalendarEngine
         let bench: PhoneBenchRunner
-        @State private var measured = false
 
         var body: some View {
             GeometryReader { geo in
-                ZStack {
-                    if measured {
-                        PhoneCalendarView(engine: engine, bench: bench)
-                    }
-                }
-                .onAppear {
-                    let contentTop = geo.safeAreaInsets.top + CalendarPhoneApp.topBreathingRoom
-                    Layout.yearTop = contentTop // year: day-number header
-                    Layout.topPad = contentTop + 30 // month: 1–31 date row sits 20pt above the band
-                    measured = true
-                }
+                let touch = TouchLayout(safeTop: geo.safeAreaInsets.top, safeBottom: geo.safeAreaInsets.bottom)
+                PhoneCalendarView(engine: engine, bench: bench, touch: touch)
+                    .background(DisplayProbe(bench: bench).allowsHitTesting(false))
             }
-            .ignoresSafeArea(.container, edges: .top) // reintroduces the inset on the proxy
+            .ignoresSafeArea(.keyboard)
+        }
+    }
+
+    /// A resizable iPad window may move to a different display. Get its actual display
+    /// budget once attached, including on an external screen, without querying UIScreen.main.
+    private struct DisplayProbe: UIViewRepresentable {
+        let bench: PhoneBenchRunner
+
+        final class Probe: UIView {
+            weak var bench: PhoneBenchRunner?
+
+            override func didMoveToWindow() {
+                super.didMoveToWindow()
+                refreshBudget()
+            }
+
+            override func layoutSubviews() {
+                super.layoutSubviews()
+                refreshBudget()
+            }
+
+            private func refreshBudget() {
+                guard let screen = window?.windowScene?.screen else { return }
+                bench?.budgetMs = 1000.0 / Double(max(30, screen.maximumFramesPerSecond))
+            }
+        }
+
+        func makeUIView(context: Context) -> Probe { Probe() }
+
+        func updateUIView(_ view: Probe, context: Context) {
+            view.bench = bench
         }
     }
 
