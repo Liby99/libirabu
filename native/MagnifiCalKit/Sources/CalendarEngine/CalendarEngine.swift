@@ -368,6 +368,11 @@ public final class CalendarEngine {
     // Fired after an EXTERNAL data change (Apple re-import / iCloud remote apply) that may have removed the
     // item a drawer/dialog is showing. The UI re-validates and closes anything pointing at a vanished item.
     public var onExternalDataChange: (() -> Void)?
+
+    /// Installed by the local/iCloud snapshot store. The provider session verifies
+    /// that the target MagnifiCal calendar is still active before calling either.
+    public var onExternalCalendarSnapshot: ((ExternalCalendarSnapshot) -> Void)?
+    public var onRemoveExternalCalendar: ((String) -> Void)?
     // A blocking modal (the delete-confirm dialog) is up. Mirrored from the UI so the signed app's
     // menu-driven shortcuts (⌘I assistant, ⌘Z undo) — which bypass the calendar's key monitor — can
     // refuse to fire while it's open, matching the monitor's own block on ⌘K/⌘F/etc.
