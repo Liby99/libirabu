@@ -205,4 +205,63 @@ final class PhoneBenchTests: XCTestCase {
         let report = try XCTUnwrap(motion.results(budgetMs: 1000 / 120))
         XCTAssertEqual(report["interrupted_settles"] as? Int, 3)
     }
+
+    func testWidePadReportsInapplicableHorizontalGesturesWithoutCreditingIdleFrames() async throws {
+        let saved = Layout.labelW
+        Layout.labelW = 44
+        defer { Layout.labelW = saved }
+        let engine = isolatedEngine()
+        let vp = Viewport(w: 1032, h: 1376, touch: TouchLayout(safeTop: 24, safeBottom: 20))
+        engine.setTouchViewport(vp)
+        let runner = PhoneBenchRunner()
+        runner.engine = engine
+        runner.size = CGSize(width: vp.w, height: vp.h)
+        runner.outputDir = tempDir()
+        runner.pauseScale = 0
+        for scene in ["bench-quarter-scroll", "bench-month-hscroll"] {
+            await runner.run(scene)
+            let json = try JSONSerialization.jsonObject(
+                with: Data(contentsOf: runner.outputDir.appendingPathComponent("bench.json"))
+            ) as? [String: Any]
+            XCTAssertEqual(json?["scene"] as? String, scene)
+            XCTAssertEqual(json?["skipped"] as? String, "content_fits")
+            XCTAssertNil(json?["motion"])
+            XCTAssertNil(json?["avg_fps"])
+            let setup = try XCTUnwrap(json?["setup"] as? [String: Any])
+            XCTAssertEqual(setup["week_days"] as? Int, 7)
+            XCTAssertEqual(setup["safe_vertical_points"] as? [Int], [24, 20])
+            XCTAssertTrue(runner.motion.moves.isEmpty)
+        }
+    }
+
+    func testRepeatedPinchNeverPadsTheMeasuredLegWithStationaryFrames() async throws {
+        let engine = isolatedEngine()
+        let size = CGSize(width: 652, height: 1376)
+        engine.setTouchViewport(Viewport(w: size.width, h: size.height,
+                                         touch: TouchLayout(safeTop: 24, safeBottom: 20)))
+        for interrupted in [false, true] {
+            let motion = BenchMotion()
+            engine.demoGoToYear(centerMonth: 6)
+            var previous = engine.z
+            await motion.runPinch(engine: engine, size: size, interrupt: interrupted, steps: 36) { delay in
+                if delay == 0.008 {
+                    XCTAssertGreaterThan(abs(engine.z - previous), 0.001)
+                    motion.tick(zoom: engine.z)
+                }
+                previous = engine.z
+            }
+            let result = try XCTUnwrap(motion.results(budgetMs: 1000 / 120))
+            let phases = try XCTUnwrap(result["phases"] as? [[String: Any]])
+            let legs = phases.filter { $0["phase"] as? String != "pinch-release" }
+            XCTAssertEqual(legs.count, 6)
+            for leg in legs {
+                let progress = try XCTUnwrap(leg["progress"] as? [Double])
+                XCTAssertGreaterThan(progress.count, 5)
+                XCTAssertTrue(zip(progress, progress.dropFirst()).allSatisfy { $0 < $1 })
+                XCTAssertEqual(try XCTUnwrap(leg["stop_progress"] as? Double), 1, accuracy: 0.001)
+                XCTAssertEqual(try XCTUnwrap(leg["settled_progress"] as? Double), 1, accuracy: 0.001)
+            }
+            XCTAssertEqual(engine.z, 0, accuracy: 0.001)
+        }
+    }
 }

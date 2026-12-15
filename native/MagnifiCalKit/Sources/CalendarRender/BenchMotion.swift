@@ -1,4 +1,5 @@
 import CalendarEngine
+import CalendarGeometry
 import Foundation
 
 /// Actual TimelineView callback arrivals on a monotonic clock. The legacy metrics
@@ -6,21 +7,29 @@ import Foundation
 /// Only scripted gestures record samples. Sorting and analysis happen after the run.
 @MainActor
 public final class BenchMotion {
+    private struct Tick {
+        let time: Double
+        let zoom: CGFloat?
+        let progress: Double?
+    }
+
     private struct Phase {
         let label: String
         let start: Double
         let reference: Double
         let settling: Bool
         var end: Double?
-        var ticks: [Double] = []
-        var zoomMin: CGFloat?
-        var zoomMax: CGFloat?
+        var ticks: [Tick] = []
+        var stopProgress: Double?
+        var settledProgress: Double?
     }
 
     private var phases: [Phase] = []
     public private(set) var moves: [(Double, Double)] = []
 
     private var interruptedSettles = 0
+    private var readProgress: (() -> Double)?
+    private var generation: UInt64?
 
     public init() {}
 
@@ -28,14 +37,52 @@ public final class BenchMotion {
         phases.removeAll(keepingCapacity: true)
         moves.removeAll(keepingCapacity: true)
         interruptedSettles = 0
+        readProgress = nil
+        generation = nil
     }
 
     public func begin(_ label: String, settling: Bool = false,
                       at now: Double = ProcessInfo.processInfo.systemUptime,
                       reference: Double = Date.timeIntervalSinceReferenceDate) {
         end(at: now)
+        landed()
         phases.append(Phase(label: label, start: now, reference: reference, settling: settling))
         RenderProf.mark("gestureBegin")
+    }
+
+    /// Sample the actual mirror at a callback, independently of the requested input.
+    /// Zero distance is invalid. A layout that fits should skip the scene explicitly.
+    public func track(_ label: String, from: CGFloat, to: CGFloat,
+                      at now: Double = ProcessInfo.processInfo.systemUptime,
+                      position: @escaping () -> CGFloat) {
+        begin(label, at: now)
+        readProgress = { from == to ? 0 : Double((position() - from) / (to - from)) }
+    }
+
+    public enum Page: String {
+        case month, week, day
+    }
+
+    public func track(_ page: Page, from: Int, to: Int, engine: CalendarEngine) {
+        let name = page.rawValue + (to > from ? "-next" : "-previous")
+        track(name, from: CGFloat(from), to: CGFloat(to)) {
+            func offset(_ anim: PageAnim?) -> CGFloat {
+                guard let anim else { return 0 }
+                return CGFloat(anim.dir) * anim.p
+            }
+            switch page {
+            case .month: return CGFloat(engine.focus) + offset(engine.snapshotInput().monthAnim)
+            case .week: return engine.week
+            case .day: return CGFloat(engine.daily.dom) + offset(engine.daily.anim)
+            }
+        }
+    }
+
+    /// Read once after the dwell. A prior move can arrive correctly then snap back.
+    private func landed() {
+        guard let readProgress, !phases.isEmpty else { return }
+        phases[phases.count - 1].settledProgress = readProgress()
+        self.readProgress = nil
     }
 
     public func tick(at now: Double = ProcessInfo.processInfo.systemUptime, zoom: CGFloat? = nil,
@@ -43,12 +90,14 @@ public final class BenchMotion {
         guard !phases.isEmpty else { return }
         let i = phases.count - 1
         guard phases[i].end == nil, now.isFinite, now >= phases[i].start,
-              phases[i].ticks.last.map({ now > $0 }) ?? true else { return }
-        phases[i].ticks.append(now)
-        if let zoom, zoom.isFinite {
-            phases[i].zoomMin = min(phases[i].zoomMin ?? zoom, zoom)
-            phases[i].zoomMax = max(phases[i].zoomMax ?? zoom, zoom)
+              phases[i].ticks.last.map({ now > $0.time }) ?? true else { return }
+        // On Mac several distinct TimelineView dates can belong to one frozen
+        // animation clock in the same run-loop cycle. Count that cycle only once.
+        if RenderLoopClock.enabled {
+            guard generation != RenderLoopClock.generation else { return }
+            generation = RenderLoopClock.generation
         }
+        phases[i].ticks.append(Tick(time: now, zoom: zoom, progress: readProgress?()))
         if phases[i].settling, !animating() {
             end(at: now)
         }
@@ -62,6 +111,7 @@ public final class BenchMotion {
         guard phases[i].end == nil else { return }
         let duration = min(now - phases[i].start, limit ?? .infinity)
         phases[i].end = phases[i].start + duration
+        phases[i].stopProgress = readProgress?()
         if !phases[i].settling {
             let start = phases[i].reference
             moves.append((start, start + (limit ?? duration)))
@@ -73,6 +123,9 @@ public final class BenchMotion {
     /// budget. A short partial interval must never improve the percentiles.
     public func results(budgetMs: Double, sleepOverlap: (Double, Double) -> Double = { _, _ in 0 }) -> [String: Any]? {
         guard budgetMs.isFinite, budgetMs > 0, let first = phases.first else { return nil }
+        if phases.last?.end != nil {
+            landed()
+        }
         var all = Samples()
         var reports: [[String: Any]] = []
         for phase in phases {
@@ -85,10 +138,17 @@ public final class BenchMotion {
             let duration = activeMs(end)
             guard duration > 0 else { continue }
             var ticks: [Double] = []
-            for time in phase.ticks where time <= end {
-                let t = activeMs(time)
-                if ticks.last.map({ t > $0 }) ?? true {
-                    ticks.append(t)
+            var progress: [Double] = []
+            var zoom: [CGFloat] = []
+            for sample in phase.ticks where sample.time <= end {
+                let t = activeMs(sample.time)
+                guard ticks.last.map({ t > $0 }) ?? true else { continue }
+                ticks.append(t)
+                if let p = sample.progress, p.isFinite {
+                    progress.append(p)
+                }
+                if let z = sample.zoom, z.isFinite {
+                    zoom.append(z)
                 }
             }
             var samples = Samples()
@@ -117,8 +177,14 @@ public final class BenchMotion {
             report["tick_offsets_ms"] = ticks.map(roundMs)
             report["late_offsets_ms"] = lateOffsets
             report["first_tick_ms"] = ticks.first.map(roundMs)
-            if let lo = phase.zoomMin, let hi = phase.zoomMax {
+            if let lo = zoom.min(), let hi = zoom.max() {
                 report["zoom_range"] = [Double(lo), Double(hi)]
+            }
+            if let stop = phase.stopProgress, let settled = phase.settledProgress,
+               stop.isFinite, settled.isFinite {
+                report["progress"] = progress
+                report["stop_progress"] = stop
+                report["settled_progress"] = settled
             }
             reports.append(report)
         }
@@ -219,6 +285,49 @@ private struct Samples {
 }
 
 public extension BenchMotion {
+    /// Whitelist only the controls affecting this benchmark. Never copy the full
+    /// environment, store path, user tag, or custom fixture filename into a trace.
+    static func setup(viewport: Viewport?) -> [String: Any] {
+        let env = ProcessInfo.processInfo.environment
+        let controls = [
+            "CC_BENCH_HOVER", "CC_BENCH_DWELL", "CC_BENCH_MONTHS", "CC_BENCH_MOUNT_ALL",
+            "CC_BENCH_WEEKS", "CC_BENCH_WEEK_MONTH", "CC_BENCH_DASH", "CC_BENCH_DASH_LEVEL",
+            "CC_BENCH_DASH_TAB", "CC_BENCH_DASH_PERIOD", "CC_BENCH_DASH_TOGGLES", "CC_BENCH_HOTKEY",
+            "CC_BENCH_FLING_STEPS", "CC_BENCH_SWIPE_STEPS", "CC_BENCH_SWIPE_GAP",
+            "CC_PERF_OFF", "CC_ZOOMCANVAS_OFF", "CC_BANDGRAIN_OFF", "CC_TOOLBAR", "CC_TRACE", "CC_FPS_HUD",
+        ]
+        let payload = env["CC_BENCH_PAYLOAD"] ?? "display"
+        let synthetic = ["display", "dense", "empty", "todos", "bands"]
+        #if os(macOS)
+            var count = 0
+            sysctlbyname("hw.model", nil, &count, nil, 0)
+            var model = [CChar](repeating: 0, count: max(1, count))
+            sysctlbyname("hw.model", &model, &count, nil, 0)
+            let device = String(cString: model)
+        #else
+            var u = utsname()
+            uname(&u)
+            let device = env["SIMULATOR_MODEL_IDENTIFIER"] ?? withUnsafeBytes(of: &u.machine) { raw in
+                String(decoding: raw.prefix(while: { $0 != 0 }), as: UTF8.self)
+            }
+        #endif
+        var result: [String: Any] = [
+            "version": 2, "device": device, "os": ProcessInfo.processInfo.operatingSystemVersionString,
+            "payload": synthetic.contains(payload) ? payload : "custom",
+            "profiled": RenderProf.on, "debug": _isDebugAssertConfiguration(),
+            "settings": env.filter { controls.contains($0.key) },
+            "cycle_clock": RenderLoopClock.enabled,
+        ]
+        if let viewport {
+            result["viewport_points"] = [viewport.w, viewport.h]
+            result["week_days"] = Int(viewport.weekDaysVisible)
+            if let touch = viewport.touch {
+                result["safe_vertical_points"] = [touch.safeTop, touch.safeBottom]
+            }
+        }
+        return result
+    }
+
     /// A cross-month jump can have a year scroll AND a day fly-in. Both
     /// rebase on their first frame, so a fixed sleep can time a year view
     /// masquerading as a day swipe. Wait for the engine's actual landing.
@@ -235,19 +344,22 @@ public extension BenchMotion {
 
     /// Drive identical real pinch gestures on Mac and mobile. The interruption
     /// variant turns back during a fractional zoom's snap toward the week level.
-    /// Keep the standard scene's original step count, amplitude and timing.
+    /// Scale the input to the actual remaining distance. Continuing to drive a
+    /// clamped endpoint used to fill half of an interrupted return with idle ticks.
     func runPinch(engine: CalendarEngine, size: CGSize, interrupt: Bool, steps: Int = 90,
                   pause: (Double) async -> Void) async {
         let pt = CGPoint(x: size.width * 0.5, y: size.height * 0.5)
         for _ in 0 ..< 3 {
             for zoomIn in [true, false] {
                 let reversing = interrupt && zoomIn
-                let amplitude: CGFloat = reversing ? 1.05 : 0.7 * 3
-                let count = max(1, reversing ? steps / 2 : steps)
                 engine.demoMagnify(delta: 0, atView: pt, began: true, ended: false)
-                begin(zoomIn ? "pinch-in" : "pinch-out")
+                let target: CGFloat = zoomIn ? (reversing ? 1.68 : 3) : 0
+                let distance = target - engine.z
+                let count = max(1, Int((CGFloat(steps) * abs(distance) / 3).rounded()))
+                let ratio = pow(CGFloat(2), distance / CGFloat(count))
+                let delta = engine.pinchDelta(ratio: ratio, spreadPerLevel: 2)
+                track(zoomIn ? "pinch-in" : "pinch-out", from: engine.z, to: target) { engine.z }
                 for _ in 0 ..< count {
-                    let delta: CGFloat = (zoomIn ? 1 : -1) * amplitude / CGFloat(count)
                     engine.demoMagnify(delta: delta, atView: pt, began: false, ended: false)
                     engine.wake()
                     await pause(0.008)
