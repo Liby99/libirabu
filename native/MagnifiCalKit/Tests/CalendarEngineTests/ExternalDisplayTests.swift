@@ -34,6 +34,58 @@ final class ExternalDisplayTests: XCTestCase {
         XCTAssertTrue(rows.timed.allSatisfy { $0.anchorTz == zone })
     }
 
+    func testProjectionMatchesFoundationAcrossZoneChangesAndPartialSeconds() throws {
+        // Date-line jump, absent midnight, half-hour DST, fall-back, and pre-2001
+        // dates. Reuse the same projection so a stale day cache would be visible.
+        let cases: [(String, Date)] = [
+            ("Pacific/Apia", DeadlineTZ.instant(2011, 11, 30, 10)),
+            ("America/Sao_Paulo", DeadlineTZ.instant(2018, 10, 4, 3)),
+            ("Australia/Lord_Howe", DeadlineTZ.instant(2026, 3, 4, 15)),
+            ("America/New_York", DeadlineTZ.instant(2026, 10, 1, 6)),
+            ("Asia/Kathmandu", DeadlineTZ.instant(1999, 11, 31, 18.25)),
+            ("UTC", Date(timeIntervalSinceReferenceDate: 0)),
+            ("AOE", Date(timeIntervalSinceReferenceDate: 0)),
+            ("auto", Date(timeIntervalSinceReferenceDate: 0)),
+            ("invalid", Date(timeIntervalSinceReferenceDate: 0)),
+        ]
+        var rows = ExternalDisplayRows()
+        for (zone, pivot) in cases {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = TimeZone(identifier: DeadlineTZ.iana(zone)) ?? .gmt
+            func hour(_ instant: Date) -> Double {
+                let c = calendar.dateComponents([.hour, .minute, .second], from: instant)
+                return Double(c.hour!) + Double(c.minute!) / 60 + Double(c.second!) / 3600
+            }
+            let offsets = [0, 1, -1, 0.25, -0.5, -0.001, 125.99, -1321, -3600, 4825, -86400, 86417]
+            for (i, offset) in offsets.enumerated() {
+                let start = pivot.addingTimeInterval(offset)
+                let end = start.addingTimeInterval(i.isMultiple(of: 3) ? 100_123 : 2143.75)
+                let event = Event(id: "\(zone)-\(i)", title: "Timing", start: start, end: end, color: "blue")
+                var index = rows.timed.count
+                rows.append(event, zone: zone)
+                var date = start
+                while date < end {
+                    let fields = calendar.dateComponents([.year, .month, .day], from: date)
+                    let midnight = try XCTUnwrap(calendar.dateInterval(of: .day, for: date)?.end)
+                    guard midnight > date else { return XCTFail("No next boundary for \(date) in \(zone)") }
+                    let next = min(midnight, end)
+                    let y = try XCTUnwrap(fields.year), m = try XCTUnwrap(fields.month), d = try XCTUnwrap(fields.day)
+                    let from = hour(date), to = next == midnight ? 24 : hour(next)
+                    let until = to > from ? to : min(24, from + next.timeIntervalSince(date) / 3600)
+                    let id = event.boxID + (date == start ? "" : "-\(y)-\(m)-\(d)")
+                    let expected = TimedEvent(id: id, year: y, month: m - 1, day: d, startHour: from, endHour: until,
+                                              title: event.title, color: event.color,
+                                              anchorTz: DeadlineTZ.concrete(zone))
+                    guard index < rows.timed.count else { return XCTFail("Missing \(id)") }
+                    XCTAssertEqual(rows.timed[index], expected, id)
+                    index += 1
+                    date = next
+                }
+                XCTAssertEqual(rows.timed.count, index, event.id)
+            }
+        }
+    }
+
     func testFloatingDatesNeverReuseTimedBoundariesAndSplitAtYearOnly() {
         let start = DeadlineTZ.instant(2024, 11, 30, 0)
         let end = DeadlineTZ.instant(2026, 0, 3, 0)
