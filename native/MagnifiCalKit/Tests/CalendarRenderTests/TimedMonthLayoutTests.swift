@@ -4,9 +4,21 @@ import CalendarGeometry
 import XCTest
 
 final class TimedMonthLayoutTests: XCTestCase {
-    private let january = TimedLayoutKey(year: 2026, focus: 0, editGen: 1, dragging: nil)
+    private let january = TimedLayoutKey(year: 2026, focus: 0, editGen: 1, dragging: nil, eventCount: 2)
     private let overnight = TimedEvent(id: "night", year: 2025, month: 11, day: 31, startHour: 23,
                                        endHour: 26, title: "Overnight", color: "red", anchorTz: "Asia/Tokyo")
+
+    func testYearBoundaryExpansionDoesNotReuseSingleYearPacking() {
+        let current = TimedEvent(id: "jan", year: 2026, month: 0, day: 1, startHour: 1,
+                                 endHour: 2, title: "New year", color: "blue")
+        let rest = TimedLayoutKey(year: 2026, focus: 0, editGen: 1, dragging: nil, eventCount: 1)
+        var cache = [rest: TimedMonthLayout(events: [current], key: rest)]
+        // The same edit generation now includes the previous year's overnight event.
+        XCTAssertNil(cache[january])
+        cache[january] = TimedMonthLayout(events: [current, overnight], key: january)
+        XCTAssertEqual(cache[january]?.days.first { $0.rd == 1 }?.segs.count, 2)
+        XCTAssertEqual(cache[rest]?.days.first { $0.rd == 1 }?.segs.count, 1)
+    }
 
     func testCrossYearSpilloverResolvesUnsplitSourceAndLivePreviews() throws {
         let other = TimedEvent(id: "other", year: 2026, month: 0, day: 1, startHour: 1,
@@ -34,7 +46,7 @@ final class TimedMonthLayoutTests: XCTestCase {
         let events = try BenchStaging.synthetic("dense", year: 2026).events + [overnight]
         for month in 0 ..< 12 {
             let drag = try XCTUnwrap(events.first { $0.month == month }?.id)
-            let key = TimedLayoutKey(year: 2026, focus: month, editGen: 2, dragging: drag)
+            let key = TimedLayoutKey(year: 2026, focus: month, editGen: 2, dragging: drag, eventCount: events.count)
             let layout = TimedMonthLayout(events: events, key: key)
             var reference: [Int: [TimedSegment]] = [:]
             for event in events {
