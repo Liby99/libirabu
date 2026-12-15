@@ -58,8 +58,8 @@ extension Viewport {
     public var timelineBottom: CGFloat { h - 8 - toolbarHeight }
 
     /// On a short landscape window or the upper half of a fold, leave room for
-    /// three standard hours when possible. Each lane still fits a 20 pt sticker
-    /// and both 3 pt insets. Keep year rows fixed for the quarter scroll strips.
+    /// three standard hours when possible. Each lane still fits a 24 pt sticker
+    /// and a gap. Keep year rows fixed for the quarter scroll strips.
     public var focusedTrackHeight: CGFloat {
         guard touch != nil else { return Layout.trackH }
         let laneSpace = timelineBottom - topPad - 18 - 3 * 60

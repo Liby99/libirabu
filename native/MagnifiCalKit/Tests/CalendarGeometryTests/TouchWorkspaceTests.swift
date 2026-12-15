@@ -139,7 +139,10 @@ final class TouchWorkspaceTests: XCTestCase {
                 let event = BandEvent(id: "test", year: 2026, month: 1, track: lane, startDay: 1,
                                       endDay: 1, title: "Harbor", color: "#204060")
                 let rect = try XCTUnwrap(bandEventRect(event, scene))
-                XCTAssertGreaterThanOrEqual(rect.h, 20)
+                XCTAssertGreaterThanOrEqual(rect.h, 24)
+                let rowTop = frame.bandY + CGFloat(lane) * frame.trackH
+                XCTAssertGreaterThanOrEqual(rect.y, rowTop + 1)
+                XCTAssertLessThanOrEqual(rect.y + rect.h, rowTop + frame.trackH - 1)
                 let slot = try XCTUnwrap(bandSlotAtPoint(rect.x + rect.w / 2, rect.y + rect.h / 2, scene))
                 XCTAssertEqual(slot.track, lane)
                 XCTAssertEqual(slot.day, 1)
