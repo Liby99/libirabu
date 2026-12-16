@@ -2,40 +2,36 @@
 
 ## Five minutes on Mac
 
-**15 December 2026 · MagnifiCal Preview · `main` · `022941712`**
+**15 December 2026 · MagnifiCal Preview · `main · 8fe17000f`**
 
-Since `d1c35e85b`, **Invite guests → Compose** opens an editable Apple Mail draft with a real `invite.ics` attachment. You can use names, omit the organizer for an add-to-calendar copy, or include the organizer to request RSVPs. The Mac drawer also uses the selected date for a repeat.
+Since `022941712`, the Mac checks whether Apple Mail attached **invite.ics**. Both local event envelopes open a [guest-only sheet](invitation-validation/mac-guests-light.png). The subject, room, link, schedule and guest list are generated for you. A repeating event offers the whole series or just one date.
 
-**Quit the previous MagnifiCal Preview with ⌘Q.** You can leave the regular MagnifiCal app running. This separate signed build was prepared from `main` while the old preview was running. Open it from Terminal without rebuilding.
+**Quit only the old MagnifiCal Preview with ⌘Q.** Leave your regular calendar open. This build is signed and cached in the main checkout. No rebuild is needed.
 
 ```sh
-open "$HOME/Library/Caches/MagnifiCal-Preview/Mail-022941712/Build/Products/Debug/MagnifiCal Preview.app"
+~/Local/Projects/libirabu/native/scripts/preview-mac.sh --open
 ```
 
-Check **⌘, → Account** for `main · 022941712`. If the cache has been cleared, [build from the current checkout](#opening-the-preview).
+Check **Settings → Account** for `main · 8fe17000f`. Rebuilding after a documentation update can show a newer revision. The sample calendar is isolated, but Compose uses your real Mail app.
 
 ### Start here · Apple Mail (2 minutes)
 
-1. Open December 15, 2026 in Day view. Double-click **Studio** at noon Eastern. Click the **Invite guests** envelope in the drawer. Use the drawer for this test. The right-click **Email Event…** action shares a different export that can include notes.
-2. Enter `Alex <alex@example.invalid>` in **To**, `Room 2` in **Location** and `Bring your notebook.` in **Message**. Leave **From** blank. Check the [calendar copy](invitation-validation/mac-copy.png) label. **Compose opens your real Mail app**, even in the sample calendar. Choose **Review** if you want to stay in MagnifiCal.
-3. Click **Compose**. Expect a single unsent draft addressed to Alex with the subject **Studio**, a greeting, your message, **noon to 1:30 pm in New York**, Room 2 and **one file named invite.ics** after the text. Close the draft and discard it. Do not send.
-4. Optionally reopen the envelope, repeat the fields and enter `owner@example.invalid` in **From**. Look for the [RSVP request](invitation-validation/mac-request.png) label. Choose **Review**. Both **Export .ics** and **Export .eml** should appear. Direct SMTP submission is disabled in the preview.
+1. Press **⌘F** and search for **Design roundtable**. The sample series runs on Mondays from June 8 to December 7, 2026 at 3pm Eastern. Right-click the meeting and choose **Invite guests…**. The envelope in its detail drawer opens the same sheet.
+2. Leave **Entire series** selected. Enter `Alex Chen <alex@example.invalid>`. There should be just one text field. Choose **Compose**. Allow the macOS request to control Mail if you want to open the draft. To stay offline, choose **Review → Export .ics** instead.
+3. Check the bottom of the editable Mail draft for **one invite.ics**. Mail may display a calendar icon. Check the suggested subject, weekly time, sample Zoom link, Studio 2, west, organizer and guest. The private sketchbook reminder must be absent. Close and discard the draft without sending it.
+4. Try **This date** on the December meeting. The date should change to December 7 only and the guest should stay entered when switching scope. Under **… → Prepare → Updated invitation**, confirm the next draft uses `Updated invitation:`. Discard it.
 
-The expected draft in an English-language preview reads as follows. Mail may also add your signature.
+Example with a fictional organizer
 
-> Hi Alex,
->
-> Bring your notebook.
->
-> Invitation · Studio<br>
-> Dec 15, 2026 at 12:00 PM – 1:30 PM · America/New_York<br>
-> Room 2
+> Invitation: Design roundtable @ Weekly from 3pm to 4pm on Monday from Mon Jun 8 to Mon Dec 7, 2026 (ET) (host@example.invalid)
 
-Changes in Mail do not regenerate the file. Change guests or event details in MagnifiCal and compose again if you want the attachment to match. See [the invitation guide](../../native/MagnifiCalKit/docs/invitations.md).
+For your own events, put `Location: Studio 2` and `Zoom link: https://zoom.us/j/9876-demo` on separate lines in the event notes. Edit the wording in Mail. The attached file is a snapshot. If you change guests, organizer or timing, compose again from MagnifiCal.
+
+If you want to use a different account, set **Settings → Account → Invitation organizer**. For permission issues, check **System Settings → Privacy & Security → Automation**. See [the invitation guide](../../native/MagnifiCalKit/docs/invitations.md).
 
 ### Dashboard and undo (2 minutes)
 
-1. Press **⌘, → Account → Compare devices**. Note the top code and the **Dashboard notes** code. A fresh 2026 sample has **730 timed events, 143 all-day events, 24 deadlines and 12 dashboard notes**. If you already made changes, use your current counts as the baseline.
+1. Press **⌘, → Account → Compare devices**. Note the top code and the **Dashboard notes** code. A fresh 2026 sample has **731 timed events, 143 all-day events, 24 deadlines and 12 dashboard notes**. If you already made changes, use your current counts as the baseline.
 2. Close Settings and return to December 15 in Day view. Press **⌘B** for To-Do and tick **Check dates for the workshop**. The task should update immediately. Its source note should reflect the same check.
 3. Reopen **Compare devices**. The overall code and **Dashboard notes** code should change. Counts and the other group codes should stay the same. Return to the calendar and press **⌘Z** once. The task should be unchecked again and both codes should return to their original values.
 4. Open **Account → Manage calendar accounts**. The preview says **“Provider accounts are disabled in this session.”** The Google and Outlook connection buttons appear in a configured signed build. No login is needed for the checks above.
@@ -44,7 +40,7 @@ Changes in Mail do not regenerate the file. Change guests or event details in Ma
 
 Pinch over December 15 from Year through Month and Week to Day. Reverse direction halfway through a transition, then zoom back in. The date should stay under your fingers, with no jump to an adjacent column, duplicate appointment or visible pause. Report the zoom level and direction if you see a hitch. Use a Release build on hardware for [frame measurements](performance.md).
 
-An offscreen test of the Mac form verified both drafts. A separate calendar parser checked the files and the system service accepted the text and file together. The iPhone 17 Pro and both iPad Pro sizes passed the export and unavailable-Mail checks. The final appearance in a configured Mail account and recipient RSVP behavior still need real-client checks. See [the test record](integration.md#apple-mail-draft-validation).
+The Mac form was exercised offscreen with synthetic data. A separate AppleScript test read the attachment and an independent calendar parser checked the dates and file contents. The iPhone 17 Pro, third-generation SE, Duo cover and both iPad Pro sizes passed the scope, export and unavailable-Mail checks. The owner’s configured Mail app and recipient RSVP controls still need a live check. See [the test record](integration.md#apple-mail-draft-validation).
 
 ## Other changes since v0.6.0
 
@@ -60,7 +56,7 @@ An offscreen test of the Mac form verified both drafts. A separate calendar pars
 
 ## Opening the preview
 
-For the signed Mail preview use the exact command [above](#five-minutes-on-mac). The normal `--open` command reuses the cached build, which can still be `d1c35e85b`. For a fresh build from the current main checkout, quit MagnifiCal Preview and run the script without `--open`.
+The main checkout’s standard cache contains the [signed Mail preview](#five-minutes-on-mac). For a fresh build from the current main checkout, quit MagnifiCal Preview and run the script without `--open`.
 
 ```sh
 ~/Local/Projects/libirabu/native/scripts/preview-mac.sh

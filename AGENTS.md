@@ -10,6 +10,7 @@ Start with [the latest checkpoint](docs/magnifical/STATUS.md) and [the four work
 - Preserve the continuous year → month → week → day interaction, typography, event styling, glass and motion. Optimize with evidence. A simulator can validate behavior and layout. Measure presentation smoothness on real hardware in Release with [the validation matrix](docs/magnifical/validation.md).
 - Support ordinary iPhones and five Duo poses. Review [the Duo designs](docs/magnifical/duo.md) before implementing fold-specific behavior. Use actual safe areas, window geometry and system division regions. Preserve navigation, selection and drafts through transitions. Prioritize both iPad Pro sizes, then cover all supported iPad sizes and window widths.
 - Keep iCloud central across devices. The minimum for an account connected on Mac is display of successfully pulled events on other devices without provider setup. Gate provider writes on authorization. Prefer minimal server infrastructure. Follow [the integration design](docs/magnifical/integration.md) for Google, Microsoft and provider-independent invitation mail.
+- Keep [Invite guests](native/MagnifiCalKit/docs/invitations.md) focused on recipients. Generate the subject, meeting details and matching `invite.ics` from the same scope. Leave message edits and sending to Apple Mail. A handoff callback alone cannot verify the attachment or delivery.
 
 ## Safe development and validation
 
