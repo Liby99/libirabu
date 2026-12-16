@@ -218,10 +218,25 @@
             tap("new-event")
             title("Ferry")
             let note = app.textViews["note-text"].firstMatch
-            if !note.isHittable {
-                app.collectionViews.firstMatch.swipeUp()
+            // A full-height form swipe can start inside the SE keyboard. Start
+            // in the visible part of the form, below the navigation buttons.
+            if !note.exists || !note.isHittable {
+                let form = app.collectionViews.firstMatch
+                let keyboard = app.keyboards.firstMatch
+                let top = max(form.frame.minY, app.buttons["entry-save"].frame.maxY)
+                let bottom = keyboard.exists ? min(form.frame.maxY, keyboard.frame.minY) : form.frame.maxY
+                let anchor = app.coordinate(withNormalizedOffset: .zero)
+                // XCTest's reported keyboard frame excludes the suggestion bar.
+                let dx = form.frame.minX + form.frame.width * 0.2 - app.frame.minX
+                let startY = top + (bottom - top) * 0.7
+                let start = anchor.withOffset(CGVector(dx: dx, dy: startY - app.frame.minY))
+                let end = anchor.withOffset(CGVector(dx: dx, dy: top + 18 - app.frame.minY))
+                for _ in 0 ..< 3 {
+                    start.press(forDuration: 0.04, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
+                    if note.exists, note.isHittable { break }
+                }
             }
-            XCTAssertTrue(note.waitForExistence(timeout: 5))
+            XCTAssertTrue(note.wait(for: \.isHittable, toEqual: true, timeout: 5))
             note.tap()
             note.typeText("Location: Pier 2\nPrivate reminder to buy tickets.")
             tap("entry-save")
