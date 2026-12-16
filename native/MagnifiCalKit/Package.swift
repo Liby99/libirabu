@@ -42,9 +42,12 @@ let package = Package(
         .target(name: "CalendarEngine", dependencies: ["CalendarGeometry", "WatchCalendarCore"]),
         .target(name: "CalendarRender", dependencies: ["CalendarGeometry", "CalendarEngine"]),
         .target(name: "CalendarUI", dependencies: ["CalendarGeometry", "CalendarEngine", "CalendarRender"],
-                resources: [.copy("Resources/tutorial")]), // onboarding carousel GIFs (see TutorialView)
+                resources: [.copy("Resources/tutorial"), .copy("Resources/ComposeInvitation.applescript")]),
         .executableTarget(name: "CalendarMac", dependencies: ["CalendarUI"]),
-        .executableTarget(name: "CalendarBench", dependencies: ["CalendarEngine", "CalendarGeometry", "CalendarRender"]),
+        .executableTarget(
+            name: "CalendarBench",
+            dependencies: ["CalendarEngine", "CalendarGeometry", "CalendarRender"]
+        ),
         .executableTarget(name: "AssistantEvalRunner", dependencies: ["CalendarUI"]),
         .testTarget(name: "CalendarGeometryTests", dependencies: ["CalendarGeometry"]),
         .testTarget(name: "CalendarUITests", dependencies: ["CalendarUI"]),
@@ -52,8 +55,11 @@ let package = Package(
             name: "CalendarRenderTests",
             dependencies: ["CalendarRender", "CalendarEngine", "CalendarGeometry"]
         ),
-        .testTarget(name: "CalendarEngineTests", dependencies: ["CalendarEngine", "CalendarGeometry", "WatchCalendarCore"],
-                    resources: [.copy("Fixtures")]),
+        .testTarget(
+            name: "CalendarEngineTests",
+            dependencies: ["CalendarEngine", "CalendarGeometry", "WatchCalendarCore"],
+            resources: [.copy("Fixtures")]
+        ),
     ],
     swiftLanguageModes: [.v5]
 )
