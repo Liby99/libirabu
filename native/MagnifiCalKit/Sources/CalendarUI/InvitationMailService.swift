@@ -91,12 +91,12 @@ enum InvitationMailService {
         )
         let payload = folder.appendingPathComponent("draft.plist")
         let attachment = folder.appendingPathComponent(InvitationMailDraft.filename)
-        var handedOff = false
+        var retainFile = false
         defer {
             try? manager.removeItem(at: payload)
             // Mail can read the attachment after the window appears. Never
             // remove the source file on the successful callback.
-            if !handedOff {
+            if !retainFile {
                 try? manager.removeItem(at: folder)
             }
         }
@@ -104,8 +104,16 @@ enum InvitationMailService {
         let details = Payload(subject: draft.subject, sender: draft.message?.sender ?? "", recipients: draft.recipients,
                               body: draft.body, headings: draft.headingParagraphs, attachment: attachment.path)
         try PropertyListEncoder().encode(details).write(to: payload, options: .atomic)
-        guard try result(payload) == "attached" else { throw Failure.attachment }
-        handedOff = true
+        // A timeout can occur after Mail has consumed the request. Treat it
+        // as uncertain and keep the file available to any open editor.
+        do {
+            let response = try result(payload)
+            retainFile = response == "attached" || response == "unconfirmed"
+            guard response == "attached" else { throw Failure.attachment }
+        } catch Failure.timedOut {
+            retainFile = true
+            throw Failure.timedOut
+        }
     }
 
     /// Limit cleanup to this app's UUID directories. Mail may still need a

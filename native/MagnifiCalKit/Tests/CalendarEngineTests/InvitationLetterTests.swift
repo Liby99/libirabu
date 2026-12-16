@@ -78,6 +78,14 @@ final class InvitationLetterTests: XCTestCase {
         let notes = """
         https://not-for-guests.invalid/docs
         Organizer: person@example.invalid
+        <!--
+        Location: Ignore this comment
+        Meeting link: https://private.invalid/private
+        -->
+            Location: Ignore this code
+        ~~~
+        Location: Ignore this example
+        ~~~
         Zoom: https://zoom.us/j/9876/bad trailing text
         Zoom: https://zoom.us/j/98760000000/private.ics
         Zoom: https://different.invalid/zoom

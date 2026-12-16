@@ -7,7 +7,7 @@ on mailIdentity()
     tell application id "com.apple.mail"
         set mailboxAddress to primary email
         if mailboxAddress is missing value or mailboxAddress is "" then return ""
-        set mailboxAddress to extract address from mailboxAddress
+        if mailboxAddress contains "<" then set mailboxAddress to extract address from mailboxAddress
         set displayName to ""
         try
             set matchingAccount to first account whose email addresses contains mailboxAddress
@@ -21,7 +21,8 @@ end mailIdentity
 -- Coerce outside the Mail tell block, where "text" denotes rich text.
 on isCalendarFile(attachedPath)
     if attachedPath is missing value then return true
-    return (attachedPath as text) ends with "invite.ics"
+    set pathText to attachedPath as text
+    return pathText is "invite.ics" or pathText ends with ":invite.ics" or pathText ends with "/invite.ics"
 end isCalendarFile
 
 on attachCalendar(newDraft, calendarFile)
@@ -38,12 +39,12 @@ on attachCalendar(newDraft, calendarFile)
                 try
                     set attachedPath to file name of last attachment of content of newDraft
                 end try
-                if my isCalendarFile(attachedPath) then return true
+                if my isCalendarFile(attachedPath) then return initialCount
             end if
             delay 0.1
         end repeat
     end tell
-    return false
+    error number -1728
 end attachCalendar
 
 on composeInvitation(payloadPath)
@@ -58,6 +59,7 @@ on composeInvitation(payloadPath)
 
     tell application id "com.apple.mail"
         set newDraft to make new outgoing message with properties {visible:false, subject:draftSubject, content:draftText}
+        set exposingDraft to false
         try
             tell newDraft
                 if organizerEmail is not "" then set sender to organizerEmail
@@ -74,16 +76,23 @@ on composeInvitation(payloadPath)
                     end repeat
                 end tell
             end try
-            if not my attachCalendar(newDraft, calendarFile) then error number -1728
+            set priorAttachments to my attachCalendar(newDraft, calendarFile)
+            set exposingDraft to true
             set visible of newDraft to true
+            -- Opening the editor can refresh the message or signature.
+            -- Never remove an exposed draft or retry automatically.
+            if (count of attachments of content of newDraft) ≤ priorAttachments then return "unconfirmed"
         on error errorText number errorNumber
+            if exposingDraft then return "unconfirmed"
             -- Only close the new, unexposed draft we just created.
             try
                 if not (visible of newDraft) then close newDraft saving no
             end try
             error errorText number errorNumber
         end try
-        activate
+        try
+            activate
+        end try
     end tell
     return "attached"
 end composeInvitation

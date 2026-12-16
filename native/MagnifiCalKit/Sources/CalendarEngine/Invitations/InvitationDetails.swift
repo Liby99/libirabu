@@ -15,13 +15,19 @@ public struct InvitationDetails: Equatable, Sendable {
     private mutating func read(_ notes: String) {
         let user = ManagedNote.splitNote(notes).user
         var inCode = false
+        var inComment = false
         for raw in user.split(whereSeparator: \.isNewline) {
             let line = raw.trimmingCharacters(in: .whitespaces)
+            if !inCode, inComment || line.contains("<!--") {
+                inComment = !line.contains("-->")
+                continue
+            }
             if line.hasPrefix("~~~") || line.hasPrefix("```") {
                 inCode.toggle()
                 continue
             }
-            guard !inCode, let split = line.firstIndex(of: ":") else { continue }
+            guard !inCode, !raw.hasPrefix("    "), !raw.hasPrefix("\t"),
+                  let split = line.firstIndex(of: ":") else { continue }
             let key = line[..<split].trimmingCharacters(in: .whitespaces).lowercased()
             let value = line[line.index(after: split)...].trimmingCharacters(in: .whitespaces)
             guard InvitationFormat.singleLine(value) else { continue }

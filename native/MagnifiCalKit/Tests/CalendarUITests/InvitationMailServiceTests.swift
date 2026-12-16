@@ -55,10 +55,16 @@ final class InvitationMailServiceTests: XCTestCase {
         let start = try XCTUnwrap(source.range(of: "on composeInvitation(payloadPath)"))
         let end = try XCTUnwrap(source.range(of: "tell application", range: start.upperBound ..< source.endIndex))
         let read = String(source[start.lowerBound ..< end.lowerBound])
+        let check = try XCTUnwrap(source.range(of: "on isCalendarFile("))
+        let finish = try XCTUnwrap(source.range(of: "end isCalendarFile"))
+        let filenameCheck = String(source[check.lowerBound ..< finish.upperBound])
         try """
         use framework "Foundation"
         use scripting additions
+        \(filenameCheck)
         \(read)
+            if not my isCalendarFile(calendarFile) then return "failed"
+            if my isCalendarFile("/tmp/notinvite.ics") then return "failed"
             if (item 1 of guestEmails) is not "alex@example.invalid" then return "failed"
             if (count of guestEmails) is not 2 then return "failed"
             if draftText does not contain "Jordan Lee" then return "failed"
@@ -104,15 +110,23 @@ final class InvitationMailServiceTests: XCTestCase {
 
     func testNoSuccessForAnUnverifiedAttachmentOrDeniedAutomation() throws {
         let draft = try sample(organizer: "owner@example.invalid")
-        for (reply, reason) in [("failed", InvitationMailService.Failure.attachment),
-                                ("denied", .denied), ("timeout", .timedOut), ("", .attachment)] {
+        let responses: [(String, InvitationMailService.Failure)] = [
+            ("failed", .attachment), ("denied", .denied), ("timeout", .timedOut),
+            ("unconfirmed", .attachment), ("", .attachment),
+        ]
+        for (reply, reason) in responses {
             var manifest: URL?
             XCTAssertThrowsError(try InvitationMailService.open(draft, in: root) { url in
                 manifest = try XCTUnwrap(url) // no account query for a known organizer
                 return reply
             }) { XCTAssertEqual($0 as? InvitationMailService.Failure, reason) }
             let path = try XCTUnwrap(manifest)
-            XCTAssertFalse(FileManager.default.fileExists(atPath: path.deletingLastPathComponent().path))
+            XCTAssertFalse(FileManager.default.fileExists(atPath: path.path))
+            let attachment = path.deletingLastPathComponent().appendingPathComponent("invite.ics")
+            XCTAssertEqual(
+                FileManager.default.fileExists(atPath: attachment.path),
+                reply == "timeout" || reply == "unconfirmed"
+            )
         }
         XCTAssertThrowsError(try InvitationMailService.open(sample(), in: root) { url in
             XCTAssertNil(url)

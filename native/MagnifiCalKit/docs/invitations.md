@@ -1,6 +1,6 @@
 # Invite guests
 
-Open a saved local event and choose **Invite guests**. On Mac, click the envelope in the event drawer.
+Open a saved local event and choose **Invite guests**. On Mac, right-click the event or click the envelope in the event drawer. The separate **Export .ics** action in the context menu saves a full copy that can include notes.
 
 1. Enter an address or a name and address together, such as `Alex Chen <alex@example.invalid>`. Use commas between guests. Each guest sees the list.
 2. For a repeating event, check **Entire series** or **This date**. MagnifiCal starts with the series unless that date has different meeting details or an earlier direct submission.

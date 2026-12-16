@@ -38,6 +38,7 @@ each release.
 - Mac can use Apple Mail’s primary address for calendar replies. You can also save a preferred organizer on each device.
 
 ### Fixed
+- On Mac, right-click a local event and choose Invite guests to open the same sheet as the event drawer.
 - On Mac, Compose now checks that Apple Mail has attached invite.ics before opening the draft. If Mail cannot attach it, Review still lets you export the file.
 - A tap on a dashboard task can be undone. If a synced edit moves a different task into its place, the dashboard refreshes without checking the wrong line.
 - Opening a repeating event from the continuation of a calendar bar uses the same occurrence note on both sides of the month boundary.
