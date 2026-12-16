@@ -91,7 +91,12 @@ public enum InvitationError: LocalizedError, Equatable {
 
     public var errorDescription: String? {
         switch self {
-        case .sender: "Enter the organizer’s email address."
+        case .sender:
+            #if os(macOS)
+                "Check your organizer email in Settings → Account → Invitation organizer."
+            #else
+                "Set your organizer email in Calendars and sync → Invitation organizer."
+            #endif
         case .recipients: "Enter valid guest email addresses, separated by commas. Leave out the organizer."
         case .subject: "Enter a single-line subject."
         case .invalidText: "Remove control characters from the invitation."

@@ -39,6 +39,14 @@ extension InvitationOccurrence {
     /// Short English copy, matching a conventional calendar invitation. Show
     /// distinct zone abbreviations for a meeting spanning a clock transition.
     public var schedule: String {
+        schedule(wrapped: false)
+    }
+
+    public var scheduleSummary: String {
+        schedule(wrapped: true)
+    }
+
+    private func schedule(wrapped: Bool) -> String {
         func time(_ date: Date) -> String {
             formatted(date, formatted(date, "mm") == "00" ? "ha" : "h:mma").lowercased()
         }
@@ -97,9 +105,10 @@ extension InvitationOccurrence {
         text += on
         if let through = dateThrough {
             let sameYear = CalendarEntryDraft.calendar.isDate(first, equalTo: through, toGranularity: .year)
-            text += " from " + date(first, year: !sameYear) + " to " + date(through)
+            text += (wrapped ? "\n" : " from ") + date(first, year: !sameYear)
+            text += (wrapped ? " – " : " to ") + date(through)
         } else {
-            text += " starting " + date(first)
+            text += (wrapped ? "\nStarting " : " starting ") + date(first)
         }
         return text + zoneSuffix
     }
