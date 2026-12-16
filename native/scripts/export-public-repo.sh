@@ -79,7 +79,7 @@ echo "→ safety: no personal data may leave the monorepo"
 # Allowlisted survivors: the fictional test address, fabricated example links in design
 # docs/scenarios, and CODE that merely detects meeting-link hosts (ManagedNote).
 hits="$(grep -rniE "ziyang|jh\.edu|jhu\.edu|upenn|zoom\.us|meet\.google" "$stage" \
-    | grep -viE 'tommy@cs\.jhu\.edu|meet\.google\.com/abc|zoom\.us/j/9876|contains\("meet\.google|contains\("zoom|linkLabel' \
+    | grep -viE 'tommy@cs\.jhu\.edu|meet\.google\.com/abc|zoom\.us/j/9876|contains\("meet\.google|contains\("zoom|matches\("zoom\.us"\)|matches\("meet\.google\.com"\)|linkLabel' \
     || true)"
 if [ -n "$hits" ]; then
     echo "error: personal-data grep hit — aborting before anything reaches $target:" >&2
