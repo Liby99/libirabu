@@ -39,7 +39,7 @@ The dashboard test goes from portrait to landscape left, back to portrait and th
 - At the largest text size, retain the selected day across rotation and cancelling a search. Type into a note, check that Save and Cancel clear the keyboard, save and reopen the exact draft.
 - On the 11-inch (834 × 1210 pt) and 13-inch (1032 × 1376 pt) M4 or M5 Pro, start a note at the largest text size. Drag the window corner to 375 pt, check that To-do and Attach occupy separate rows, then save. Check the active date, close the sheet and verify the five toolbar targets. Restore full screen, check the day in the dock and reopen the note to compare the text. Return to portrait. Other screen sizes skip this specific corner gesture.
 
-For a separate invitation check, use `-only-testing:MobileUITests/CalendarFlowTests/testInvitationReviewAndExport` with the same command. Confirm that the custom message appears, sending is unavailable and the two Files sheets propose `invite.ics` and `invitation.eml`. Files can hide the extensions. Dismiss both without saving.
+For a separate invitation check, use `-only-testing:MobileUITests/CalendarFlowTests/testInvitationReviewAndExport` with the same command. Check that the [review](integration.md#apple-mail-draft-validation) shows **Pier 2**, **Jamie Bell** as organizer and **Alex Chen** as the guest. The private reminder and direct Send action should be absent. The two Files sheets should propose `invite.ics` and `invitation.eml`. Files can hide the extensions. Dismiss both without saving.
 
 The text-size tests set the app launch argument `-UIPreferredContentSizeCategoryName` for each launch. No simulator preferences need to change.
 

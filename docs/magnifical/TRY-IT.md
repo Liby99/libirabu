@@ -16,14 +16,16 @@ Check **Settings → Account** for `main · 8fe17000f`. Rebuilding after a docum
 
 ### Start here · Apple Mail (2 minutes)
 
-1. Press **⌘F** and search for **Design roundtable**. The sample series runs on Mondays from June 8 to December 7, 2026 at 3pm Eastern. Right-click the meeting and choose **Invite guests…**. The envelope in its detail drawer opens the same sheet.
+1. Press **⌘F** and search for **Design roundtable**. Press Return to jump to the December 7 meeting at 3pm Eastern. Right-click the highlighted meeting on the calendar and choose **Invite guests…**. The envelope in its detail drawer opens the same sheet.
 2. Leave **Entire series** selected. Enter `Alex Chen <alex@example.invalid>`. There should be just one text field. Choose **Compose**. Allow the macOS request to control Mail if you want to open the draft. To stay offline, choose **Review → Export .ics** instead.
-3. Check the bottom of the editable Mail draft for **one invite.ics**. Mail may display a calendar icon. Check the suggested subject, weekly time, sample Zoom link, Studio 2, west, organizer and guest. The private sketchbook reminder must be absent. Close and discard the draft without sending it.
-4. Try **This date** on the December meeting. The date should change to December 7 only and the guest should stay entered when switching scope. Under **… → Prepare → Updated invitation**, confirm the next draft uses `Updated invitation:`. Discard it.
+3. Check the bottom of the editable Mail draft for **one invite.ics**. Mail may display a calendar icon. Check for the weekly time, sample Zoom link, room **Studio 2, west**, organizer and guest. The private sketchbook reminder must be absent. Close and discard the draft without sending it.
+4. Reopen **Invite guests…** and enter Alex again. Switch to **This date**. The date should change to December 7 only and the guest should stay entered. Switch back to **Entire series**, choose **… → Prepare → Updated invitation → Done** and click **Compose**. The subject should start with `Updated invitation:`. Discard the draft.
 
-Example with a fictional organizer
+A new invitation with a fictional organizer has this subject
 
 > Invitation: Design roundtable @ Weekly from 3pm to 4pm on Monday from Mon Jun 8 to Mon Dec 7, 2026 (ET) (host@example.invalid)
+
+The series uses **ET** because it spans the November clock change. The December 7 meeting alone uses **EST**.
 
 For your own events, put `Location: Studio 2` and `Zoom link: https://zoom.us/j/9876-demo` on separate lines in the event notes. Edit the wording in Mail. The attached file is a snapshot. If you change guests, organizer or timing, compose again from MagnifiCal.
 
